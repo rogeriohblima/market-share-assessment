@@ -1,0 +1,117 @@
+# StockEval — Independent Stock Evaluation
+
+[![CI](https://github.com/rogeriohblima/market-share-assessment/actions/workflows/ci.yml/badge.svg)](https://github.com/rogeriohblima/market-share-assessment/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+StockEval scores stocks from several global exchanges **against your own investment objective**:
+short-term trading, long-term value investing, dividend income or pure chart-based growth.
+Every score is transparent: you can see which signal produced it, which value it used and why it matters.
+
+![Ranking](docs/ranking.png)
+
+## Features
+
+| Area | What it does |
+|---|---|
+| **Objective-driven scoring** | Four investment profiles weight eight analysis modules differently; weights can be customized. |
+| **Benjamin Graham** | Defensive-investor checklist from *The Intelligent Investor*, Graham Number, revised Graham formula and margin of safety. |
+| **Fundamentals** | ROE, ROA, margins, leverage, liquidity, free-cash-flow yield, growth, P/E, EV/EBITDA, PEG, **Piotroski F-Score**, **Altman Z-Score**. |
+| **Dividends** | Yield and spread over the local 10-year bond, payout, FCF coverage, dividend growth, payment history, **Bazin fair price**. |
+| **Chart analysis** | Candlesticks, SMA 50/200, Bollinger bands, RSI, MACD, log-linear trend regression and a 12-month **Monte Carlo** projection. |
+| **Competitors** | Percentile ranking against same-sector peers (same country first, then other markets). |
+| **Macro context** | Real interest rates × sector rate sensitivity, equity risk premium, currency trend × sector FX exposure, market regime, inflation. |
+| **News** | Headlines from Yahoo Finance and Google News scored with VADER plus a finance lexicon, classified by event type and weighted by recency. |
+| **Selection** | Pick stocks by **country** (US, Brazil, UK, Germany, France, Japan, Canada) and **sector**, or type any Yahoo Finance symbol. |
+| **Demo mode** | Deterministic synthetic data so the app runs offline (and in CI). |
+
+| Stock detail | Chart analysis |
+|---|---|
+| ![Detail](docs/detail.png) | ![Chart](docs/chart.png) |
+
+*Screenshots use demo mode (simulated data).*
+
+## Quick start
+
+```bash
+git clone https://github.com/rogeriohblima/market-share-assessment.git
+cd market-share-assessment
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+streamlit run app.py
+```
+
+Choose **Live** in the sidebar for real data (internet required) or **Demo** for offline simulated data.
+
+## How the score works
+
+1. Each module returns signals scored 0–100 (linear mappings between a "bad" and a "good" threshold, documented in code).
+2. A module's score is the weighted mean of the signals that had data.
+3. The overall score is the weighted mean of the modules, using the objective's weights.
+   Missing modules have their weight redistributed; **data coverage** shows how complete the inputs were.
+
+| Module | Short-term | Long-term | Dividends | Chart |
+|---|---|---|---|---|
+| Fundamentals | 10% | 25% | 20% | – |
+| Graham value | – | 20% | 10% | – |
+| Dividends | – | 5% | 40% | – |
+| Technical momentum | 35% | 5% | 5% | 45% |
+| Growth potential | 10% | 15% | 5% | 55% |
+| Peer comparison | 10% | 10% | 5% | – |
+| Macro environment | 15% | 10% | 10% | – |
+| News sentiment | 20% | 10% | 5% | – |
+
+Verdicts: ≥ 75 *Strong fit*, ≥ 60 *Good fit*, ≥ 45 *Neutral*, ≥ 30 *Weak fit*, otherwise *Poor fit*.
+
+### Key formulas
+
+- **Graham Number** = √(22.5 × EPS × book value per share)
+- **Graham formula** V = EPS × (8.5 + 2g) × 4.4 / Y — g = historical EPS growth (capped at 15%), Y = local 10y yield + 1 pp
+- **Bazin fair price** = average annual dividend (5y) / required yield (6% default)
+- **Altman Z** = 1.2·WC/TA + 1.4·RE/TA + 3.3·EBIT/TA + 0.6·MV/TL + 1.0·Sales/TA
+- **Monte Carlo** — 2,000 GBM paths, 3-year historical volatility, drift shrunk 50% towards zero
+
+## Project structure
+
+```
+app.py                      Streamlit UI
+stockeval/
+  config.py                 Stock universe, country macro references, sector sensitivities
+  models.py                 Data classes (profile, metrics, statements, news, macro)
+  engine.py                 Orchestrates data fetching, peers, news and scoring
+  data/
+    yahoo.py                Live provider: yfinance + Google News RSS (currency normalization)
+    demo.py                 Deterministic synthetic provider
+  analysis/
+    base.py                 Scoring primitives (Signal, ComponentScore)
+    graham.py, fundamentals.py, dividends.py, technical.py,
+    peers.py, macro.py, news.py, scoring.py
+  ui/charts.py              Plotly figures
+tests/                      pytest suite (no network needed)
+```
+
+## Data notes and limitations
+
+- Live data comes from Yahoo Finance through the unofficial `yfinance` library; it can be rate-limited or incomplete,
+  especially for non-US companies. Free statements cover about four years, so Graham's 10- and 20-year tests use
+  the history that is available.
+- Policy rates, long-term yields and inflation are **reference values** (see `MACRO_REFERENCE_DATE` in `config.py`).
+  The US 10-year yield, FX trends and index trends are fetched live when possible. Override any value in the sidebar.
+- Sector sensitivities to rates and FX are documented heuristics, not estimated betas.
+- News sentiment is lexicon-based and English-only.
+
+## Development
+
+```bash
+pytest -q          # tests
+ruff check .       # lint
+ruff format .      # format
+```
+
+## Disclaimer
+
+StockEval is an educational project. Nothing it produces is investment advice.
+
+## License
+
+MIT
