@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockEval</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sober research desk — findings first, every score traceable to its inputs.
+   IDEA: an equity research tear-sheet: ranked list, then the analyst's page per stock.
+   PICTURE: the ranking with score bars, then a full price chart with trend and projection cone.
+   COLOUR and TYPE: white / ink #101418, one warm-yellow slab behind the key figure, slate, status colours with labels; Manrope.
+   LAYOUT: figure-first: headline + key score + ranking, detail tear-sheet, assumptions and data at the end. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e9edf2);--slate:light-dark(#5b6672,#9aa5b1);
+--line:light-dark(#e4e7eb,#26303a);--soft:light-dark(#f5f6f8,#171d24);--slab:#ffd84a;--slab-ink:#101418;
+--blue:light-dark(#257de0,#338ced);--orange:light-dark(#f47230,#e76624);--violet:light-dark(#6a4ce2,#9887ef);--aqua:light-dark(#00a888,#00b894);
+--good:#0aac23;--warn:#fbb315;--serious:#f18a59;--crit:#dc3c3d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.band+.band{border-top:1px solid var(--line)}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.08;margin:0 0 10px;text-wrap:balance;font-weight:800}
+h2{font-size:24px;line-height:1.2;margin:0 0 14px;font-weight:800}h3{font-size:17px;margin:22px 0 8px}
+.muted{color:var(--slate)}.small{font-size:13px}
+.brand{font-weight:800;letter-spacing:-.01em;display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+.brand span{font-weight:500;color:var(--slate);font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 20px}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--slate)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+button.link{border:0;padding:4px 0;min-height:0;background:none;color:var(--blue);text-decoration:underline}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:28px;align-items:start}
+.slab{background:var(--slab);color:var(--slab-ink);border-radius:10px;padding:18px 20px}
+.slab .big{font-size:clamp(44px,6vw,64px);font-weight:800;line-height:1}.slab .lbl{font-size:14px;font-weight:600}
+table{border-collapse:collapse;width:100%}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--slate);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.pick{cursor:pointer}tr.pick:hover td{background:var(--soft)}tr.sel td{background:var(--soft)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:60px}.bar i{display:block;height:100%;border-radius:4px;background:var(--blue)}
+.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:14px}.st b{width:10px;height:10px;border-radius:50%;display:inline-block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.rows .r{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 54px;gap:10px;align-items:center;padding:7px 0}
+.rows .r .bar{height:12px}.rows .r span:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.chk{border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px}.chk .ic{font-weight:800;margin-right:4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:12px}.kpi .v{font-size:22px;font-weight:800;white-space:nowrap}.kpi .k{font-size:13px;color:var(--slate)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px;margin:18px 0}
+.fig{position:relative;min-height:360px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig.sm{min-height:130px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--slate);margin:6px 0}.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+details{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0}summary{cursor:pointer;font-weight:700;min-height:28px}
+label{display:block;font-size:13px;color:var(--slate);font-weight:600}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:110px;font-size:14px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.note{background:var(--soft);border-radius:8px;padding:12px 14px;font-size:14px}
+.claude{border-left:4px solid var(--blue);padding:10px 14px;background:var(--soft);border-radius:0 8px 8px 0;white-space:pre-wrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:860px){.hero,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.rows .r{grid-template-columns:minmax(0,120px) minmax(0,1fr) 44px}.hide-sm,.stack td.hide-sm{display:none}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--slate)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .5s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="brand">StockEval <span>Independent, objective-driven stock evaluation</span></div>
+  <div class="hero">
+    <div>
+      <h1 id="headline">Loading…</h1>
+      <p class="muted" id="sub"></p>
+      <div class="seg" id="objectives" role="group" aria-label="Investment objective"></div>
+    </div>
+    <div class="slab" id="slab"></div>
+  </div>
+  <div class="scroll"><table class="stack" id="ranking"></table></div>
+  <p class="small muted" id="dataflag"></p>
+  <div class="actions">
+    <button class="primary" id="addBtn">Add a stock</button>
+    <button id="importBtn">Import data</button>
+    <button id="resetBtn">Restore sample list</button>
+  </div>
+</div></section>
+
+<section class="band" id="detailBand"><div class="wrap" id="detail"></div></section>
+
+<section class="band" id="editorBand" hidden><div class="wrap" id="editor"></div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Market assumptions by country</h2>
+  <p class="muted small">Rates drive the macro score, the Graham formula and the dividend spread. Defaults are reference values from Dec 2025: update them to today's figures.</p>
+  <div class="scroll"><table class="stack" id="macro"></table></div>
+  <div class="form" style="margin-top:16px;max-width:520px">
+    <div><label for="bazin">Bazin required yield %</label><input id="bazin" type="number" step="0.5" min="1" max="20"></div>
+  </div>
+  <details><summary>How the score works</summary><div id="method"></div></details>
+  <p class="small muted">Educational tool. Scores come from transparent heuristics and are not investment advice. Source code and the live-data version: github.com/rogeriohblima/market-share-assessment</p>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isN=v=>typeof v==='number'&&isFinite(v);
+const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const lin=(v,w,b)=>isN(v)&&w!==b?clamp((v-w)/(b-w)*100):null;
+const band=(v,lo,hi,t)=>!isN(v)?null:(v>=lo&&v<=hi)?100:clamp(100*(1-(v<lo?lo-v:v-hi)/t));
+const pct=(v,d=1)=>isN(v)?(v*100).toFixed(d)+'%':'n/a';
+const num=(v,d=2)=>{if(!isN(v))return'n/a';const a=Math.abs(v);for(const[t,s]of[[1e12,'T'],[1e9,'B'],[1e6,'M']])if(a>=t)return(v/t).toFixed(d)+s;return v.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d})};
+const verdict=s=>s==null?'Insufficient data':s>=75?'Strong fit':s>=60?'Good fit':s>=45?'Neutral':s>=30?'Weak fit':'Poor fit';
+const stColor=s=>s==null?'var(--line)':s>=60?'var(--good)':s>=45?'var(--warn)':s>=30?'var(--serious)':'var(--crit)';
+const badge=s=>`<span class="st"><b style="background:${stColor(s)}"></b>${s==null?'n/a':Math.round(s)} · ${verdict(s)}</span>`;
+
+const COMPONENTS=['fundamentals','graham','dividends','technical','growth','peers','macro','news'];
+const LABELS={fundamentals:'Fundamentals',graham:'Graham value',dividends:'Dividends',technical:'Technical momentum',growth:'Growth potential',peers:'Peer comparison',macro:'Macro environment',news:'News sentiment'};
+const OBJ={short_term:'Short-term trading',long_term:'Long-term value investing',dividends:'Dividend income',chart:'Chart-based growth'};
+const PROFILES={
+ short_term:{technical:35,news:20,macro:15,growth:10,peers:10,fundamentals:10,graham:0,dividends:0},
+ long_term:{fundamentals:25,graham:20,growth:15,peers:10,macro:10,news:10,dividends:5,technical:5},
+ dividends:{dividends:40,fundamentals:20,graham:10,macro:10,peers:5,growth:5,technical:5,news:5},
+ chart:{growth:55,technical:45,fundamentals:0,graham:0,dividends:0,peers:0,macro:0,news:0}};
+const SECTORS={'Basic Materials':[-.2,.8,.8],'Communication Services':[-.4,-.2,.4],'Consumer Cyclical':[-.6,-.5,.9],'Consumer Defensive':[-.3,-.2,.2],'Energy':[0,.7,.7],'Financial Services':[.5,0,.7],'Healthcare':[-.2,.1,.2],'Industrials':[-.3,.3,.8],'Real Estate':[-1,-.2,.6],'Technology':[-.6,.2,.7],'Utilities':[-.8,-.3,.1]};
+const COUNTRIES={'United States':{cur:'USD',policy:.0375,lt:.0415,inflation:.028},'Brazil':{cur:'BRL',policy:.15,lt:.137,inflation:.046},'United Kingdom':{cur:'GBP',policy:.04,lt:.045,inflation:.036},'Germany':{cur:'EUR',policy:.02,lt:.027,inflation:.022},'France':{cur:'EUR',policy:.02,lt:.035,inflation:.01},'Japan':{cur:'JPY',policy:.0075,lt:.019,inflation:.029},'Canada':{cur:'CAD',policy:.0225,lt:.032,inflation:.022}};
+const NEWS_CATS={'Earnings':1.5,'Guidance':1.6,'M&A':1.4,'Legal & regulatory':1.4,'Analyst rating':1.2,'Capital return':1.1,'Management':1.1,'Product & operations':1,'Macro & market':.8,'General':1};
+const FIELDS=[['price','Price','num'],['eps','EPS (TTM)','num'],['bvps','Book value / share','num'],['pe','P/E','num'],['pb','P/B','num'],['evEbitda','EV/EBITDA','num'],['peg','PEG','num'],['roe','ROE %','pct'],['roa','ROA %','pct'],['netMargin','Net margin %','pct'],['opMargin','Operating margin %','pct'],['de','Debt / equity (x)','num'],['currentRatio','Current ratio','num'],['revGrowth','Revenue growth YoY %','pct'],['epsGrowth','Earnings growth YoY %','pct'],['epsCagr','EPS growth, multi-year CAGR %','pct'],['fcfYield','Free-cash-flow yield %','pct'],['divYield','Dividend yield %','pct'],['payout','Payout ratio %','pct'],['divYears','Consecutive years paying dividends','num'],['divCagr','Dividend growth 5y CAGR %','pct'],['avgDiv5y','Avg annual dividend / share (5y)','num'],['mcapUsdB','Market cap (USD billions)','num'],['profitableYears','Profitable years','num'],['totalYears','Years of earnings data','num'],['piotroski','Piotroski F-Score (0-9)','num'],['altmanZ','Altman Z-Score','num'],['targetPrice','Analyst mean target price','num']];
+
+// ---------- seeded random + simulated sample data
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const gauss=r=>Math.sqrt(-2*Math.log(r()||1e-9))*Math.cos(2*Math.PI*r());
+const RANGES={Technology:[[18,45],[.12,.4],[0,.015],[.05,.25]],'Financial Services':[[7,15],[.08,.2],[.02,.08],[.02,.12]],Utilities:[[10,20],[.07,.14],[.035,.09],[0,.08]],Energy:[[5,14],[.08,.25],[.03,.12],[-.03,.12]],'Consumer Defensive':[[15,28],[.12,.35],[.02,.05],[.02,.1]],Healthcare:[[12,30],[.08,.3],[.01,.04],[0,.12]],Industrials:[[12,28],[.1,.25],[.01,.03],[.02,.14]],'Basic Materials':[[6,18],[.05,.22],[.02,.09],[-.05,.12]],'Consumer Cyclical':[[12,40],[.05,.25],[0,.03],[-.05,.2]],'Communication Services':[[10,30],[.06,.25],[0,.07],[-.02,.15]],'Real Estate':[[15,40],[.03,.1],[.04,.07],[-.02,.08]]};
+function simulate(ticker,name,country,sector){
+  const r=rng(hash(ticker)),u=([a,b])=>a+(b-a)*r(),R=RANGES[sector]||RANGES.Industrials;
+  const drift=u(R[3]),vol=u([.18,.42]),n=756,prices=[];let p=u([10,300]);const d=new Date();d.setDate(d.getDate()-Math.round(n*7/5));
+  for(let i=0;i<n;i++){do d.setDate(d.getDate()+1);while(d.getDay()%6===0);p*=Math.exp(drift/252-vol*vol/504+vol/Math.sqrt(252)*gauss(r));prices.push([d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),+p.toFixed(4)])}
+  const pe=u(R[0]),eps=p/pe,roe=u(R[1]),dy=r()>.15?u(R[2]):0,growth=u([-.05,.15]);
+  const m={price:p,eps,bvps:eps/roe,pe,pb:roe*pe,evEbitda:pe*u([.5,.8]),peg:pe/u([3,25]),roe,roa:roe*u([.2,.6]),netMargin:u([.05,.25]),opMargin:u([.08,.3]),de:u([.1,2]),currentRatio:u([.8,3]),revGrowth:u([-.08,.25]),epsGrowth:u([-.25,.35]),epsCagr:growth,fcfYield:u([-.01,.08]),divYield:dy,payout:dy?Math.min(1.2,dy*pe):null,divYears:dy?Math.round(u([3,25])):0,divCagr:dy?u([-.02,.08]):null,avgDiv5y:dy?dy*p*u([.8,1]):null,mcapUsdB:u([3,900]),profitableYears:r()>.15?4:3,totalYears:4,piotroski:Math.round(u([3,8.5])),altmanZ:sector==='Financial Services'?null:u([1.2,5]),targetPrice:p*u([.9,1.3])};
+  const tones={1:['beats quarterly estimates and raises full-year guidance','wins a multi-year supply contract','announces a share buyback and a higher dividend'],0:['to present at an industry conference next month','appoints a new board member'],[-1]:['misses earnings expectations and cuts its outlook','faces a regulatory investigation','is downgraded by analysts on slowing growth']};
+  const bias=gauss(r)*.5,news=[];for(let i=0;i<7;i++){const t=Math.max(-1,Math.min(1,Math.round(bias+gauss(r)*.8))),l=tones[t];const nd=new Date();nd.setDate(nd.getDate()-Math.round(r()*30));news.push({date:nd.toISOString().slice(0,10),title:`${name} ${l[Math.floor(r()*l.length)]}`,publisher:'Simulated wire'})}
+  return{ticker,name,country,sector,currency:COUNTRIES[country]?.cur||'USD',m,prices,news,synthetic:true};
+}
+const SAMPLES=[['NWSX','Northwind Semiconductors','United States','Technology'],['HRBR','Harbor Federal Bank','United States','Financial Services'],['LUMN3','Lumen Energia','Brazil','Utilities'],['TRPZ4','Tropaz Petróleo','Brazil','Energy'],['CRSM','Crestmoor Foods','United Kingdom','Consumer Defensive'],['ALPW','Alpenwerk Industrie','Germany','Industrials'],['KVLB','Kivalla Bank','Canada','Financial Services'],['SOLA','Solara Grid','United States','Utilities']];
+
+// ---------- indicators
+const closes=s=>s.prices.map(p=>p[1]).filter(isN);
+const smaLast=(c,n)=>c.length<n?null:c.slice(-n).reduce((a,b)=>a+b,0)/n;
+const smaSeries=(c,n)=>{const o=[];let s=0;for(let i=0;i<c.length;i++){s+=c[i];if(i>=n)s-=c[i-n];o.push(i>=n-1?s/n:null)}return o};
+function rsiSeries(c,n=14){const o=Array(c.length).fill(null);let g=0,l=0;for(let i=1;i<c.length;i++){const d=c[i]-c[i-1],up=Math.max(d,0),dn=Math.max(-d,0);if(i<=n){g+=up/n;l+=dn/n}else{g=(g*(n-1)+up)/n;l=(l*(n-1)+dn)/n}if(i>=n)o[i]=l===0?100:100-100/(1+g/l)}return o}
+function ema(c,n){const k=2/(n+1),o=[c[0]];for(let i=1;i<c.length;i++)o.push(c[i]*k+o[i-1]*(1-k));return o}
+function macdHist(c){const f=ema(c,12),s=ema(c,26),m=f.map((v,i)=>v-s[i]),sg=ema(m,9);return m.map((v,i)=>v-sg[i])}
+const ret=(c,d,skip=0)=>c.length<=d?null:c[c.length-1-skip]/c[c.length-1-d]-1;
+const logret=c=>c.slice(1).map((v,i)=>Math.log(v/c[i]));
+const sd=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1))};
+const mdd=c=>{let mx=-Infinity,w=0;for(const v of c){mx=Math.max(mx,v);w=Math.min(w,v/mx-1)}return w};
+function trend(c){const w=c.slice(-756);if(w.length<60)return null;const n=w.length,y=w.map(Math.log),tm=(n-1)/2,ym=y.reduce((a,b)=>a+b,0)/n;let sxy=0,sxx=0;y.forEach((v,i)=>{sxy+=(i-tm)*(v-ym);sxx+=(i-tm)**2});const b=sxy/sxx,a=ym-b*tm;let res=0,tot=0;y.forEach((v,i)=>{res+=(v-a-b*i)**2;tot+=(v-ym)**2});return{growth:Math.exp(b*252)-1,r2:tot?1-res/tot:0,fit:w.map((_,i)=>Math.exp(a+b*i)),offset:c.length-n}}
+function monteCarlo(c,key){const r=logret(c.slice(-757));if(r.length<60)return null;const mu=r.reduce((a,b)=>a+b,0)/r.length*.5,sg=sd(r),last=c[c.length-1],sims=800,H=252,g=rng(hash(key));const paths=Array.from({length:H},()=>new Float64Array(sims));for(let s=0;s<sims;s++){let lp=0;for(let t=0;t<H;t++){lp+=mu+sg*gauss(g);paths[t][s]=last*Math.exp(lp)}}const q=(arr,p)=>{const a=Array.from(arr).sort((x,y)=>x-y);return a[Math.floor(p*(a.length-1))]};const band=paths.filter((_,t)=>t%5===4||t===H-1).map(a=>[q(a,.1),q(a,.5),q(a,.9)]);const fin=paths[H-1];return{last,p10:q(fin,.1),p50:q(fin,.5),p90:q(fin,.9),gain:Array.from(fin).filter(v=>v>last).length/sims,band}}
+
+// ---------- lexicon fallback for news
+const LEX={beat:2,beats:2,raises:1.5,raised:1.5,record:1.5,upgrade:2.5,upgraded:2.5,wins:1.8,buyback:1.5,growth:1,surge:2.5,soars:2.5,rally:2,gains:1.2,profit:1.2,approval:1.8,higher:.8,strong:1.5,miss:-2,misses:-2,downgrade:-2.5,downgraded:-2.5,cuts:-1.5,cut:-1.5,plunge:-2.8,tumbles:-2.5,falls:-1.2,loss:-1.8,lawsuit:-2,investigation:-1.8,probe:-1.8,fraud:-3.2,bankruptcy:-3.5,recall:-2,weak:-1.5,slowing:-1.2,layoffs:-1.5,fine:-1.5,warning:-1.5,default:-2.8};
+const CATKW=[['Guidance',/guidance|outlook|forecast/],['Earnings',/earnings|quarter|results|revenue|profit/],['M&A',/acqui|merger|takeover|deal|buyout/],['Legal & regulatory',/lawsuit|probe|investigat|regulat|antitrust|court|fine/],['Analyst rating',/upgrad|downgrad|price target|analyst|rating/],['Capital return',/dividend|buyback|repurchase/],['Management',/ceo|cfo|board|appoint|resign/],['Product & operations',/launch|product|contract|plant|production|recall|approval/],['Macro & market',/rates|inflation|central bank|tariff|economy/]];
+function lexScore(t){const w=t.toLowerCase().match(/[a-z']+/g)||[];let s=0;for(const x of w)s+=LEX[x]||0;const v=s/Math.sqrt(s*s+15);const cat=(CATKW.find(([,re])=>re.test(t.toLowerCase()))||['General'])[0];return{s:v,cat,impact:Math.abs(v)*NEWS_CATS[cat]>=.9?'High':Math.abs(v)*NEWS_CATS[cat]>=.4?'Medium':'Low',src:'lexicon'}}
+
+// ---------- analysis modules
+const comp=(key,signals,summary,details={})=>{const a=signals.filter(s=>s.s!=null&&s.w>0),tw=a.reduce((x,s)=>x+s.w,0);const all=signals.reduce((x,s)=>x+s.w,0);return{key,name:LABELS[key],signals,summary,details,score:tw?a.reduce((x,s)=>x+s.s*s.w,0)/tw:null,coverage:all?tw/all:0}};
+const S=(n,v,s,c='',w=1)=>({n,v,s,c,w});
+const isFin=s=>s.sector==='Financial Services';
+function macroOf(s){const c=state.macro[s.country]||state.macro['United States'];return c}
+
+function fundamentals(s){const m=s.m,f=isFin(s),sig=[];
+ sig.push(S('Return on equity',pct(m.roe),lin(m.roe,0,.2),'≥ 15% is excellent.',1.5),S('Return on assets',pct(m.roa),lin(m.roa,0,f?.015:.1)),S('Net margin',pct(m.netMargin),lin(m.netMargin,0,.2)));
+ if(!f)sig.push(S('Operating margin',pct(m.opMargin),lin(m.opMargin,0,.25)),S('Debt to equity',num(m.de),lin(m.de,2.5,.3),'Lower leverage means more resilience.',1.25),S('Current ratio',num(m.currentRatio),lin(m.currentRatio,.7,2)));
+ sig.push(S('Free-cash-flow yield',pct(m.fcfYield),lin(m.fcfYield,-.02,.08),'Owner earnings relative to price.',1.25),S('Revenue growth',pct(m.revGrowth),lin(m.revGrowth,-.1,.15)),S('Earnings growth',pct(m.epsGrowth),lin(m.epsGrowth,-.2,.2)),
+  S('P/E',num(m.pe),isN(m.pe)?(m.pe<=0?0:lin(m.pe,40,10)):null,'',1.25));
+ if(!f)sig.push(S('EV / EBITDA',num(m.evEbitda),isN(m.evEbitda)&&m.evEbitda>0?lin(m.evEbitda,25,6):null));
+ sig.push(S('PEG ratio',num(m.peg),isN(m.peg)&&m.peg>0?lin(m.peg,3,.8):null,'Lynch: below 1 suggests growth at a reasonable price.',.75),S('Piotroski F-Score',isN(m.piotroski)?m.piotroski+'/9':'n/a',lin(m.piotroski,2,8),'8-9 strong, 0-2 weak.',1.5));
+ if(!f)sig.push(S('Altman Z-Score',isN(m.altmanZ)?m.altmanZ.toFixed(2)+(m.altmanZ>2.99?' (safe)':m.altmanZ>1.81?' (grey)':' (distress)'):'n/a',lin(m.altmanZ,1.2,3.5),'Bankruptcy-risk model.',1.25));
+ const up=isN(m.targetPrice)&&m.price?m.targetPrice/m.price-1:null;sig.push(S('Analyst target upside',pct(up),lin(up,-.15,.3),'',.5));
+ const st=sig.filter(x=>x.s!=null&&x.s>=75).map(x=>x.n),wk=sig.filter(x=>x.s!=null&&x.s<=25).map(x=>x.n);
+ return comp('fundamentals',sig,[st.length?'Strengths: '+st.slice(0,4).join(', ')+'.':'',wk.length?'Weaknesses: '+wk.slice(0,4).join(', ')+'.':''].join(' ').trim()||'Broadly average fundamentals.')}
+
+function grahamVal(s){const m=s.m,M=macroOf(s),Y=Math.max(.01,M.lt+.01);const gn=isN(m.eps)&&isN(m.bvps)&&m.eps>0&&m.bvps>0?Math.sqrt(22.5*m.eps*m.bvps):null;const g=Math.max(0,Math.min(.15,isN(m.epsCagr)?m.epsCagr:(isN(m.epsGrowth)?m.epsGrowth:0)))*100;const fv=isN(m.eps)&&m.eps>0?m.eps*(8.5+2*g)*4.4/(Y*100):null;const mos=v=>v&&m.price?v/m.price-1:null;return{gn,fv,Y,g:g/100,mosN:mos(gn),mosF:mos(fv)}}
+function graham(s){const m=s.m,v=grahamVal(s),crit={},sig=[];
+ crit['Adequate size']=isN(m.mcapUsdB)?m.mcapUsdB>=2:null;sig.push(S('Adequate size (≥ USD 2B)',isN(m.mcapUsdB)?'USD '+m.mcapUsdB.toFixed(1)+'B':'n/a',crit['Adequate size']==null?null:crit['Adequate size']?100:20,'',.5));
+ if(isFin(s)){crit['Strong financial condition']=null;sig.push(S('Strong financial condition','n/a for financials',null))}else{const p=[lin(m.currentRatio,.8,2),lin(m.de,2,.5)].filter(x=>x!=null);const ch=[isN(m.currentRatio)?m.currentRatio>=2:null,isN(m.de)?m.de<=1:null].filter(x=>x!=null);crit['Strong financial condition']=ch.length?ch.every(Boolean):null;sig.push(S('Strong financial condition (CR ≥ 2, D/E ≤ 1)',`CR ${num(m.currentRatio)} · D/E ${num(m.de)}`,p.length?p.reduce((a,b)=>a+b,0)/p.length:null))}
+ crit['Earnings stability']=isN(m.totalYears)&&isN(m.profitableYears)?m.profitableYears===m.totalYears:null;sig.push(S('Earnings stability (no losses)',isN(m.totalYears)?`${m.profitableYears}/${m.totalYears} profitable years`:'n/a',isN(m.totalYears)&&m.totalYears?100*m.profitableYears/m.totalYears:null));
+ crit['Dividend record']=isN(m.divYears)?m.divYears>=20:null;sig.push(S('Dividend record (20 years)',isN(m.divYears)?m.divYears+' years':'n/a',lin(m.divYears,0,20),'',.75));
+ const gr=isN(m.epsCagr)?m.epsCagr:m.epsGrowth;crit['Earnings growth']=isN(gr)?gr>=.029:null;sig.push(S('Earnings growth (≥ 2.9%/yr)',pct(gr),lin(gr,-.05,.06),'One-third growth over ten years.'));
+ crit['Moderate P/E']=isN(m.pe)?m.pe>0&&m.pe<=15:null;sig.push(S('Moderate P/E (≤ 15)',num(m.pe),isN(m.pe)?(m.pe<=0?0:lin(m.pe,30,15)):null,'',1.25));
+ const pr=isN(m.pe)&&isN(m.pb)&&m.pe>0?m.pe*m.pb:null;crit['Moderate P/B']=isN(m.pb)?(m.pb<=1.5||(pr!=null&&pr<=22.5)):null;sig.push(S('Moderate P/B (≤ 1.5 or P/E×P/B ≤ 22.5)',`P/B ${num(m.pb)} · product ${num(pr)}`,pr!=null?lin(pr,50,22.5):lin(m.pb,4,1.5),'',1.25));
+ sig.push(S('Margin of safety vs Graham Number',pct(v.mosN),lin(v.mosN,-.5,.33),`Graham Number ${num(v.gn)}.`,1.5),S('Margin of safety vs Graham formula',pct(v.mosF),lin(v.mosF,-.5,.33),`V = EPS×(8.5+2g)×4.4/Y, g ${pct(v.g)}, Y ${pct(v.Y)}.`));
+ const k=Object.values(crit).filter(x=>x!=null);return comp('graham',sig,`Meets ${k.filter(Boolean).length} of ${k.length} applicable defensive-investor criteria. Graham Number ${num(v.gn)}, formula value ${num(v.fv)}.`,{crit,v})}
+
+function dividends(s){const m=s.m,M=macroOf(s),dy=m.divYield,sig=[];
+ if(!dy)return comp('dividends',[S('Dividend yield','0%',0,'No regular dividend.',3)],'No dividend income: unsuitable for an income objective.');
+ const spread=dy-M.lt,fair=isN(m.avgDiv5y)?m.avgDiv5y/state.bazin:null,up=fair&&m.price?fair/m.price-1:null,cov=isN(m.fcfYield)?m.fcfYield/dy:null;
+ sig.push(S('Dividend yield',pct(dy),lin(dy,0,.08),'',2),S('Spread over 10y bond',pct(spread),lin(spread,-.06,.03),`Local 10y yield ${pct(M.lt)}.`,1.5),S('Payout ratio',pct(m.payout),isN(m.payout)&&m.payout>0?band(m.payout,.25,.65,.45):null,'25-65% leaves room through a bad year.',1.5),
+  S('Free-cash-flow coverage',isN(cov)?cov.toFixed(2)+'x':'n/a',lin(cov,.5,2),'',1.25),S('Dividend growth (5y CAGR)',pct(m.divCagr),lin(m.divCagr,-.05,.1),'',1.25),S('Years paying dividends',isN(m.divYears)?String(m.divYears):'n/a',lin(m.divYears,0,15)),
+  S(`Bazin fair price (yield ${pct(state.bazin,1)})`,`${num(fair)} (${pct(up)} vs price)`,lin(up,-.4,.3),'Décio Bazin: average dividend / required yield.',1.25));
+ return comp('dividends',sig,`Yield ${pct(dy)} (${pct(spread)} over the 10y bond), payout ${pct(m.payout)}, Bazin fair price ${num(fair)}.`)}
+
+function technical(s){const c=closes(s);if(c.length<30)return comp('technical',[S('Price history',c.length+' days',null)],'Add a price history to enable chart analysis.');
+ const last=c[c.length-1],s50=smaLast(c,50),s200=smaLast(c,200),a200=s200?last/s200-1:null,cross=s50&&s200?s50/s200-1:null,r=rsiSeries(c).at(-1),h=macdHist(c);
+ let rs=null;if(isN(r))rs=r>70?lin(r,85,70)*.6:r<30?55:band(r,50,65,25);const state_=isN(r)&&r>70?'overbought':isN(r)&&r<30?'oversold':'neutral';
+ let ms=h.at(-1)>0?70:30;ms+=h.at(-1)>h.at(-5)?15:-15;const r1=ret(c,21),r3=ret(c,63),r12=ret(c,252,21),hi=Math.max(...c.slice(-252)),fh=last/hi-1,M=macroOf(s);
+ const sig=[S('Price vs 200-day average',pct(a200),band(a200,0,.15,.25),'Long-term uptrend if above, overextended if far above.',1.25),S('50 vs 200-day average',cross==null?'n/a':(cross>0?'Golden cross ':'Death cross ')+pct(cross),lin(cross,-.08,.08)),S('RSI (14)',isN(r)?r.toFixed(1)+' ('+state_+')':'n/a',rs,'Above 70 overbought, below 30 oversold.'),S('MACD histogram',h.at(-1).toFixed(3),ms,'Positive and rising is bullish.'),
+  S('1-month return',pct(r1),lin(r1,-.1,.08),'',.5),S('3-month return',pct(r3),lin(r3,-.15,.15)),S('12-1 month momentum',pct(r12),lin(r12,-.2,.3),'Jegadeesh & Titman momentum factor.',1.25),S('Distance from 52-week high',pct(fh),lin(fh,-.4,0),'',.5)];
+ if(isN(M.regime))sig.push(S('Local market regime (index vs 200d)',pct(M.regime),lin(M.regime,-.1,.1),'',.75));
+ return comp('technical',sig,`Long-term ${a200>0?'uptrend':'downtrend'}; RSI ${state_}; 3-month return ${pct(r3)}.`)}
+
+function growth(s){const c=closes(s),t=trend(c),p=monteCarlo(c,s.ticker);if(!t||!p)return comp('growth',[S('Price history',c.length+' days',null)],'Add at least 60 days of prices.');
+ const dev=c.at(-1)/t.fit.at(-1)-1,yrs=Math.min(c.length,1260)/252,cagr=yrs>=1?(c.at(-1)/c[c.length-Math.min(c.length,1260)])**(1/yrs)-1:null,v=sd(logret(c.slice(-253)))*Math.sqrt(252),dd=mdd(c.slice(-756)),med=p.p50/p.last-1;
+ const sig=[S('Historical trend growth (annualized)',pct(t.growth),lin(t.growth,-.1,.25),'Slope of the log-price regression.',2),S('Trend consistency (R²)',t.r2.toFixed(2),t.growth>0?lin(t.r2,0,.85):lin(t.r2,.85,0),'Steady trends persist more than erratic ones.',1.25),S('Price vs trend line',pct(dev),band(dev,-.15,.05,.35),'Below trend can be an entry point if the trend holds.'),
+  S(`Price CAGR (${yrs.toFixed(0)}y)`,pct(cagr),lin(cagr,-.05,.2)),S('Annualized volatility',pct(v),lin(v,.6,.15),'',.75),S('Max drawdown',pct(dd),lin(dd,-.6,-.1),'',.75),S('Projected median 12-month return',`${pct(med)} (P10 ${num(p.p10)} – P90 ${num(p.p90)})`,lin(med,-.1,.2),'Monte Carlo, 800 paths.',1.5),S('Probability of gain in 12 months',pct(p.gain,0),lin(p.gain,.35,.75),'',1.25)];
+ return comp('growth',sig,`Trend ${pct(t.growth)} a year (R² ${t.r2.toFixed(2)}); simulated 12-month median ${num(p.p50)}, ${pct(p.gain,0)} chance of a gain.`,{t,p})}
+
+const PEER=[['pe','P/E',0,num],['pb','P/B',0,num],['evEbitda','EV/EBITDA',0,num],['roe','ROE',1,pct],['netMargin','Net margin',1,pct],['revGrowth','Revenue growth',1,pct],['de','Debt/Equity',0,num],['divYield','Dividend yield',1,pct]];
+function peers(s){const ps=state.stocks.filter(x=>x!==s&&x.sector===s.sector);if(!ps.length)return comp('peers',[S('Competitors','none in your list',null)],`Add other ${s.sector} stocks to compare.`);
+ const sig=[];for(const[k,l,hib,f]of PEER){let v=s.m[k],o=ps.map(p=>p.m[k]).filter(isN);if(['pe','pb','evEbitda'].includes(k))o=o.filter(x=>x>0);if(!isN(v)||o.length<1){sig.push(S(l+' vs peers',f(v),null));continue}
+  if(['pe','pb','evEbitda'].includes(k)&&v<=0){sig.push(S(l+' vs peers',f(v),0,'Loss-making.'));continue}const g=[...o,v],eq=g.filter(x=>x===v).length-1,b=(hib?g.filter(x=>x<v):g.filter(x=>x>v)).length+.5*eq;const med=[...o].sort((a,b)=>a-b)[Math.floor(o.length/2)];sig.push(S(l+' vs peers',`${f(v)} (peer median ${f(med)})`,100*b/(g.length-1)))}
+ return comp('peers',sig,`Compared with ${ps.map(p=>p.ticker).join(', ')}.`)}
+
+function macro(s){const M=macroOf(s),[rs,fx,cy]=SECTORS[s.sector]||[-.3,0,.5],tight=M.policy-M.inflation-.015,re=clamp(rs*tight/.06,-1,1),ey=isN(s.m.pe)&&s.m.pe>0?1/s.m.pe:null,erp=ey!=null?ey-M.lt:null;
+ const sig=[S('Interest-rate environment',`Policy ${pct(M.policy,2)}, real ${pct(M.policy-M.inflation)}`,50+50*re,`${s.sector} rate sensitivity ${rs>=0?'+':''}${rs}; ${tight>0?'restrictive':'accommodative'} real rates.`,1.5),S('Earnings yield vs 10y bond',`${pct(ey)} vs ${pct(M.lt)}`,lin(erp,-.05,.04),'Graham: earnings yield should beat high-grade bonds.',1.5)];
+ if(isN(M.fx6m)){const fe=clamp(fx*M.fx6m/.1,-1,1);sig.push(S('Currency trend vs USD (6m)',`${M.fx6m>0?'weakened':'strengthened'} ${pct(Math.abs(M.fx6m))}`,50+50*fe,`FX sensitivity ${fx>=0?'+':''}${fx}: exporters gain from a weaker currency.`))}
+ if(isN(M.regime)){const rg=lin(M.regime,-.1,.1);sig.push(S('Market regime',pct(M.regime)+' vs 200-day avg',50+(rg-50)*(.5+.5*cy),'Cyclicals amplify the market trend.'))}
+ sig.push(S('Inflation',pct(M.inflation),lin(M.inflation,.1,.02),'',.5));
+ return comp('macro',sig,`${s.country}: policy ${pct(M.policy,2)}, 10y ${pct(M.lt)}, inflation ${pct(M.inflation)}.`)}
+
+function news(s){const items=(s.news||[]).map(n=>({...n,...(n.a||lexScore(n.title))}));if(!items.length)return comp('news',[S('Recent news','none',null)],'No headlines yet.',{items});
+ const today=new Date();let tw=0,ti=0;for(const n of items){const age=n.date?Math.max(0,(today-new Date(n.date+'T12:00:00'))/864e5):14;const w=(NEWS_CATS[n.cat]||1)*.5**(age/7);tw+=w;ti+=n.s*w}
+ const wavg=tw?ti/tw:0,pos=items.filter(n=>n.s>=.25).length,neg=items.filter(n=>n.s<=-.25).length,hn=items.filter(n=>n.s<=-.25&&n.impact==='High').length,conf=Math.min(1,items.length/8);
+ const sig=[S('Weighted news sentiment',(wavg>=0?'+':'')+wavg.toFixed(2),clamp(50+60*wavg),'Weighted by event type and recency (7-day half-life).',2),S('Positive vs negative',`${pos} / ${neg} of ${items.length}`,lin((pos-neg)/items.length,-.6,.6)),S('High-impact negative events',String(hn),lin(hn,3,0))];
+ for(const x of sig)x.s=50+(x.s-50)*conf;const src=items.some(n=>n.src==='claude')?'Claude':'lexicon';
+ return comp('news',sig,`${items.length} headlines (${src} analysis); overall tone ${wavg>.1?'positive':wavg<-.1?'negative':'neutral'}.`,{items})}
+
+function analyze(s){const c={fundamentals:fundamentals(s),graham:graham(s),dividends:dividends(s),technical:technical(s),growth:growth(s),peers:peers(s),macro:macro(s),news:news(s)};
+ const W=state.weights||PROFILES[state.objective],av=COMPONENTS.filter(k=>c[k].score!=null&&W[k]>0),tot=av.reduce((a,k)=>a+W[k],0);
+ const overall=tot?av.reduce((a,k)=>a+c[k].score*W[k],0)/tot:null,cov=COMPONENTS.reduce((a,k)=>a+W[k]*c[k].coverage,0)/COMPONENTS.reduce((a,k)=>a+W[k],0);return{s,c,overall,cov,W}}
+
+// ---------- state
+let state={};const KEY='stockeval-v1';
+function defaults(){return{objective:'long_term',sel:null,tab:'score',bazin:.06,weights:null,macro:JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(COUNTRIES).map(([k,v])=>[k,{policy:v.policy,lt:v.lt,inflation:v.inflation,fx6m:null,regime:null}])))),stocks:SAMPLES.map(a=>simulate(...a))}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+try{state=JSON.parse(localStorage.getItem(KEY))||defaults()}catch(e){state=defaults()}
+if(!state.stocks)state=defaults();
+
+// ---------- rendering
+let results=[];
+function render(){results=state.stocks.map(analyze).sort((a,b)=>(b.overall??-1)-(a.overall??-1));if(!results.find(r=>r.s.ticker===state.sel))state.sel=results[0]?.s.ticker||null;renderTop();renderDetail();renderMacro();save()}
+function renderTop(){
+ $('#objectives').innerHTML=Object.entries(OBJ).map(([k,l])=>`<button data-obj="${k}" class="${k===state.objective?'on':''}" aria-pressed="${k===state.objective}">${l}</button>`).join('');
+ const top=results[0];
+ $('#headline').textContent=top?`${top.s.name} fits ${OBJ[state.objective].toLowerCase()} best`:'Add stocks to start';
+ $('#sub').textContent=top?`${results.length} stocks ranked from fundamentals, Graham value, dividends, chart trend, competitors, macro and news, weighted for your objective.`:'';
+ $('#slab').innerHTML=top?`<div class="lbl">Top score · ${esc(top.s.ticker)}</div><div class="big">${top.overall==null?'n/a':Math.round(top.overall)}</div><div class="lbl">${esc(verdict(top.overall))} · out of 100</div>`:'';
+ const W=state.weights||PROFILES[state.objective],ks=COMPONENTS.filter(k=>W[k]>0);
+ $('#ranking').innerHTML=`<thead><tr><th>Stock</th><th>Country · sector</th><th>Overall</th><th class="n">Score</th>${ks.map(k=>`<th class="n hide-sm">${LABELS[k]}</th>`).join('')}</tr></thead><tbody>`+results.map(r=>`<tr class="pick ${r.s.ticker===state.sel?'sel':''}" data-t="${esc(r.s.ticker)}" tabindex="0"><td><b>${esc(r.s.ticker)}</b> ${esc(r.s.name)}</td><td class="muted small">${esc(r.s.country)} · ${esc(r.s.sector)}</td><td><div class="bar"><i style="width:${r.overall??0}%"></i></div></td><td class="n">${badge(r.overall)}</td>${ks.map(k=>`<td class="n hide-sm">${r.c[k].score==null?'–':Math.round(r.c[k].score)}</td>`).join('')}</tr>`).join('')+'</tbody>';
+ const syn=state.stocks.filter(s=>s.synthetic).length;$('#dataflag').textContent=syn?`${syn} of ${state.stocks.length} stocks use simulated sample data (fictional companies). Import real data or add your own.`:'';
+}
+function renderDetail(){const r=results.find(x=>x.s.ticker===state.sel);if(!r){$('#detail').innerHTML='';return}const s=r.s,m=s.m,v=r.c.graham.details.v;
+ const tabs=[['score','Scorecard'],['chart','Chart analysis'],['news','News'],['data','Data']];
+ let h=`<h2>${esc(s.name)} (${esc(s.ticker)})</h2><p class="muted small">${esc(s.sector)} · ${esc(s.country)} · prices in ${esc(s.currency)}${s.synthetic?' · simulated sample data':''}</p>
+ <div class="kpis"><div class="kpi"><div class="k">Overall · ${esc(OBJ[state.objective])}</div><div class="v">${r.overall==null?'n/a':Math.round(r.overall)+'/100'}</div><div class="small">${badge(r.overall)}</div></div><div class="kpi"><div class="k">Price</div><div class="v">${num(m.price)}</div></div><div class="kpi"><div class="k">Graham Number</div><div class="v">${num(v.gn)}</div><div class="small muted">${pct(v.mosN,0)} margin of safety</div></div><div class="kpi"><div class="k">Data coverage</div><div class="v">${pct(r.cov,0)}</div></div></div>
+ <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-tab="${k}" class="${state.tab===k?'on':''}" aria-selected="${state.tab===k}">${l}</button>`).join('')}</div><div id="tabbody"></div>`;
+ $('#detail').innerHTML=h;const b=$('#tabbody');
+ if(state.tab==='score'){
+  b.innerHTML=`<div class="grid2"><div><h3>Component scores (weight in objective)</h3><div class="rows">${COMPONENTS.filter(k=>r.W[k]>0).map(k=>`<div class="r"><span class="small">${LABELS[k]} <span class="muted">${r.W[k]}%</span></span><div class="bar"><i style="width:${r.c[k].score??0}%;background:${stColor(r.c[k].score)}"></i></div><span>${r.c[k].score==null?'–':Math.round(r.c[k].score)}</span></div>`).join('')}</div>
+  <div id="ask"></div></div><div><h3>Graham defensive-investor checklist</h3><div class="checks">${Object.entries(r.c.graham.details.crit).map(([k,ok])=>`<div class="chk"><span class="ic" style="color:${ok==null?'var(--slate)':ok?'var(--good)':'var(--crit)'}">${ok==null?'–':ok?'✓':'✕'}</span>${k}<div class="small muted">${ok==null?'n/a':ok?'Pass':'Fail'}</div></div>`).join('')}</div>
+  <div class="kpis"><div class="kpi"><div class="k">Graham formula value</div><div class="v">${num(v.fv)}</div><div class="small muted">${pct(v.mosF,0)} vs price</div></div><div class="kpi"><div class="k">Bond yield used (Y)</div><div class="v">${pct(v.Y,2)}</div></div></div></div></div>
+  ${COMPONENTS.map(k=>{const c=r.c[k];return`<details><summary>${c.name} — ${badge(c.score)}</summary><p>${esc(c.summary)}</p><div class="scroll"><table class="stack"><thead><tr><th>Signal</th><th>Value</th><th class="n">Score</th><th>Why it matters</th></tr></thead><tbody>${c.signals.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.v)}</td><td class="n">${x.s==null?'–':Math.round(x.s)}</td><td class="small muted">${esc(x.c)}</td></tr>`).join('')}</tbody></table></div></details>`}).join('')}`;
+  askClaude(r)}
+ if(state.tab==='chart')renderChart(r,b);
+ if(state.tab==='news')renderNews(r,b);
+ if(state.tab==='data')renderEditor(s,b);
+}
+
+// ---------- chart
+let chartRO=null;
+function renderChart(r,b){const g=r.c.growth.details,p=g.p;
+ b.innerHTML=`<div class="actions"><label style="display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="proj" ${state.noProj?'':'checked'} style="width:20px;min-height:20px"> Show 12-month Monte Carlo projection</label></div>
+ <div class="legend"><span><i style="background:var(--ink)"></i>Close</span><span><i style="background:var(--blue)"></i>SMA 50</span><span><i style="background:var(--orange)"></i>SMA 200</span><span><i style="background:var(--violet)"></i>Log trend ${g.t?pct(g.t.growth)+'/yr':''}</span><span><i style="background:var(--aqua)"></i>Projection median, P10–P90 band</span></div>
+ <div class="fig"><svg id="pc" role="img" aria-label="Price chart"></svg></div><div class="small muted">RSI (14)</div><div class="fig sm"><svg id="rc" role="img" aria-label="RSI chart"></svg></div>
+ ${p?`<div class="kpis"><div class="kpi"><div class="k">Pessimistic (P10)</div><div class="v">${num(p.p10)}</div><div class="small muted">${pct(p.p10/p.last-1)}</div></div><div class="kpi"><div class="k">Median (P50)</div><div class="v">${num(p.p50)}</div><div class="small muted">${pct(p.p50/p.last-1)}</div></div><div class="kpi"><div class="k">Optimistic (P90)</div><div class="v">${num(p.p90)}</div><div class="small muted">${pct(p.p90/p.last-1)}</div></div><div class="kpi"><div class="k">Probability of gain</div><div class="v">${pct(p.gain,0)}</div></div></div><p class="small muted">800 random paths using the last 3 years of volatility, with historical drift shrunk by half. Past performance does not guarantee future results.</p>`:'<p class="note">Add at least 60 daily prices in the Data tab to enable the chart analysis.</p>'}`;
+ const c=closes(r.s);if(chartRO)chartRO.disconnect();if(c.length<30)return;
+ const draw=()=>{const svg=$('#pc'),rs=$('#rc');if(!svg)return;const W=svg.clientWidth,H=svg.clientHeight,show=!state.noProj&&p,fut=show?p.band.length*5:0,n=c.length,tot=n+fut,L=48,R=10,T=10,B=24;
+  const s50=smaSeries(c,50),s200=smaSeries(c,200),t=g.t;let lo=Math.min(...c),hi=Math.max(...c);if(show)for(const q of p.band){lo=Math.min(lo,q[0]);hi=Math.max(hi,q[2])}
+  const x=i=>L+(W-L-R)*i/(tot-1),y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo||1)),path=(arr,off=0)=>arr.map((v,i)=>v==null?'':`${x(i+off).toFixed(1)},${y(v).toFixed(1)}`).filter(Boolean).join(' ');
+  let o='';const ticks=W<520?3:5;for(let k=0;k<=ticks;k++){const v=lo+(hi-lo)*k/ticks;o+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--slate)">${num(v,v>=100?0:2)}</text>`}
+  let ly='';r.s.prices.forEach((pt,i)=>{const yr=pt[0].slice(0,4);if(yr!==ly&&i>0){o+=`<text x="${x(i)}" y="${H-6}" font-size="11" fill="var(--slate)" text-anchor="middle">${esc(yr)}</text>`}ly=yr});
+  if(show){const st=n-1,up=p.band.map((q,i)=>`${x(st+(i+1)*5).toFixed(1)},${y(q[2]).toFixed(1)}`),dn=p.band.map((q,i)=>`${x(st+(i+1)*5).toFixed(1)},${y(q[0]).toFixed(1)}`).reverse();const s0=`${x(st)},${y(c[st])}`;
+   o+=`<polygon points="${s0} ${up.join(' ')} ${dn.join(' ')}" fill="var(--aqua)" opacity=".16"/><polyline points="${s0} ${p.band.map((q,i)=>`${x(st+(i+1)*5).toFixed(1)},${y(q[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--aqua)" stroke-width="2"/>`}
+  if(t)o+=`<polyline points="${path(t.fit,t.offset)}" fill="none" stroke="var(--violet)" stroke-width="2" stroke-dasharray="2 4"/>`;
+  o+=`<polyline points="${path(s200)}" fill="none" stroke="var(--orange)" stroke-width="2"/><polyline points="${path(s50)}" fill="none" stroke="var(--blue)" stroke-width="2"/><polyline points="${path(c)}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+  o+=`<line id="hx" y1="${T}" y2="${H-B}" stroke="var(--slate)" visibility="hidden"/><g id="tip" visibility="hidden"><rect rx="6" fill="var(--bg)" stroke="var(--line)" width="150" height="40"/><text id="tt1" x="8" y="16" font-size="12" fill="var(--ink)"></text><text id="tt2" x="8" y="32" font-size="12" fill="var(--slate)"></text></g>`;
+  svg.innerHTML=o;svg.onpointermove=e=>{const bx=svg.getBoundingClientRect(),i=Math.round((e.clientX-bx.left-L)/(W-L-R)*(tot-1));if(i<0||i>=n){svg.onpointerleave();return}const X=x(i);$('#hx').setAttribute('x1',X);$('#hx').setAttribute('x2',X);$('#hx').setAttribute('visibility','visible');const tp=$('#tip');tp.setAttribute('transform',`translate(${Math.min(X+8,W-160)},${T+4})`);tp.setAttribute('visibility','visible');$('#tt1').textContent=r.s.prices[i][0]+'  '+num(c[i]);$('#tt2').textContent='SMA50 '+num(s50[i])+' · SMA200 '+num(s200[i])};svg.onpointerleave=()=>{$('#hx')?.setAttribute('visibility','hidden');$('#tip')?.setAttribute('visibility','hidden')};
+  const rsi=rsiSeries(c),rw=rs.clientWidth,rh=rs.clientHeight,ry=v=>4+(rh-8)*(1-v/100);let ro='';for(const lv of[30,70])ro+=`<line x1="${L}" x2="${rw-R}" y1="${ry(lv)}" y2="${ry(lv)}" stroke="var(--line)"/><text x="${L-6}" y="${ry(lv)+4}" text-anchor="end" font-size="11" fill="var(--slate)">${lv}</text>`;
+  ro+=`<polyline points="${rsi.map((v,i)=>v==null?'':`${(L+(rw-L-R)*i/(tot-1)).toFixed(1)},${ry(v).toFixed(1)}`).filter(Boolean).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="1.5"/>`;rs.innerHTML=ro};
+ chartRO=new ResizeObserver(draw);chartRO.observe($('#pc'));
+ $('#proj').onchange=e=>{state.noProj=!e.target.checked;save();draw()}}
+
+// ---------- news
+function renderNews(r,b){const items=r.c.news.details.items||[];
+ b.innerHTML=`<p>${esc(r.c.news.summary)}</p><div class="actions"><button class="primary" id="claudeNews" hidden>Analyze impact with Claude</button><span class="small muted" id="newsMsg"></span></div>
+ ${items.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Headline</th><th>Event type</th><th class="n">Sentiment</th><th>Impact</th><th>Why</th></tr></thead><tbody>${items.map(n=>`<tr><td class="n">${esc(n.date||'')}</td><td>${n.url&&/^https:\/\//.test(n.url)?`<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:esc(n.title)}<div class="small muted">${esc(n.publisher||'')}</div></td><td>${esc(n.cat)}</td><td class="n">${(n.s>=0?'+':'')+n.s.toFixed(2)}</td><td>${esc(n.impact)}</td><td class="small muted">${esc(n.why||(n.src==='lexicon'?'Keyword-based estimate':''))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No headlines. Paste some in the Data tab.</p>'}`;
+ if(sampleFn&&items.length){const bt=$('#claudeNews');bt.hidden=false;bt.onclick=()=>claudeNews(r.s)}}
+async function claudeNews(s){const msg=$('#newsMsg'),bt=$('#claudeNews');bt.disabled=true;msg.textContent='Claude is reading the headlines…';
+ const prompt=`You are an equity analyst. For each headline about ${s.name} (${s.ticker}), a ${s.sector} company in ${s.country}, estimate the likely impact on the stock price.
+Return ONLY a JSON array, one object per headline in the same order: {"i": index, "sentiment": number from -1 (very negative for the stock) to 1 (very positive), "category": one of ${JSON.stringify(Object.keys(NEWS_CATS))}, "impact": "High"|"Medium"|"Low", "why": "max 18 words"}.
+Headlines:
+${s.news.map((n,i)=>`${i}. [${n.date||'undated'}] ${n.title}`).join('\n')}`;
+ try{const out=await sampleFn.json(prompt,{modelTier:'default'});const arr=Array.isArray(out)?out:out?.items||[];arr.forEach(o=>{const n=s.news[o.i];if(n&&isN(+o.sentiment))n.a={s:clamp(+o.sentiment,-1,1),cat:NEWS_CATS[o.category]?o.category:'General',impact:['High','Medium','Low'].includes(o.impact)?o.impact:'Low',why:String(o.why||'').slice(0,200),src:'claude'}});render()}
+ catch(e){msg.textContent=e?.code==='rate_limited'?'Claude is busy, try again in a minute.':'Claude could not analyze the news ('+(e?.message||'error')+').';bt.disabled=false}}
+const answers={};
+function askClaude(r){const box=$('#ask');if(!box||!sampleFn)return;const k=r.s.ticker+state.objective+Math.round(r.overall||0);
+ box.innerHTML=`<h3>Claude's read</h3>${answers[k]?`<div class="claude">${esc(answers[k])}</div>`:`<button id="askBtn">Ask Claude to explain this score</button>`}`;
+ const bt=$('#askBtn');if(bt)bt.onclick=async()=>{bt.disabled=true;bt.textContent='Thinking…';const data={stock:`${r.s.name} (${r.s.ticker}), ${r.s.sector}, ${r.s.country}`,objective:OBJ[state.objective],overall:Math.round(r.overall),components:Object.fromEntries(COMPONENTS.filter(c=>r.W[c]>0).map(c=>[LABELS[c],{score:r.c[c].score==null?null:Math.round(r.c[c].score),weight:r.W[c],summary:r.c[c].summary,signals:r.c[c].signals.map(x=>`${x.n}: ${x.v}`)}]))};
+  try{const out=await sampleFn(`You are a disciplined value-oriented equity analyst (Graham, fundamental analysis). Using ONLY the data below, explain in 5-7 plain-English sentences why this stock scores as it does for the stated objective: the main strengths, the main risks, what would change the verdict, and which numbers the investor should verify. No buy/sell recommendation. ${r.s.synthetic?'Note: the data is simulated sample data.':''}\n\n${JSON.stringify(data)}`,{modelTier:'default',onText:({text})=>{const d=$('#ask');if(d)d.innerHTML=`<h3>Claude's read</h3><div class="claude">${esc(text)}</div>`}});answers[k]=out.text;askClaude(r)}
+  catch(e){bt.disabled=false;bt.textContent=e?.code==='rate_limited'?'Busy — try again shortly':'Ask Claude to explain this score'}}}
+
+// ---------- editor (add / edit / import)
+function parseCSV(t){const lines=t.trim().split(/\r?\n/).filter(Boolean);if(!lines.length)return[];const sep=lines[0].includes(';')&&!lines[0].includes(',')?';':lines[0].includes('\t')?'\t':',';const head=lines[0].split(sep).map(h=>h.trim().toLowerCase().replace(/"/g,''));let di=head.findIndex(h=>h.startsWith('date')||h==='data'),ci=head.findIndex(h=>h==='adj close'||h==='adj. close');if(ci<0)ci=head.findIndex(h=>h==='close'||h==='close/last'||h==='fechamento'||h==='price');const hasHead=di>=0&&ci>=0;if(!hasHead){di=0;ci=1}
+ const out=[];for(const l of lines.slice(hasHead?1:0)){const c=l.split(sep).map(x=>x.trim().replace(/"/g,''));let d=c[di],v=parseFloat(String(c[ci]).replace(/[$R\s]/g,''));if(!d||!isN(v))continue;if(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(d)){const[a,b2,y]=d.split('/');d=`${y}-${a.padStart(2,'0')}-${b2.padStart(2,'0')}`}out.push([d.slice(0,10),v])}
+ out.sort((a,b)=>a[0]<b[0]?-1:1);return out}
+function renderEditor(s,host){const isNew=!s,m=s?.m||{};host=host||$('#editor');
+ host.innerHTML=`<h2>${isNew?'Add a stock':'Edit data'}</h2><p class="muted small">Get prices from Yahoo Finance (Historical Data → Download) or stooq.com and ratios from the Statistics page. Percent fields take values like 12.5 for 12.5%. Blank fields are skipped and their weight is redistributed.</p>
+ <div class="form"><div><label for="f_ticker">Ticker</label><input id="f_ticker" value="${esc(s?.ticker||'')}" ${isNew?'':'readonly'}></div><div><label for="f_name">Company name</label><input id="f_name" value="${esc(s?.name||'')}"></div>
+ <div><label for="f_country">Country</label><select id="f_country">${Object.keys(COUNTRIES).map(c=>`<option ${c===(s?.country||'United States')?'selected':''}>${c}</option>`).join('')}</select></div>
+ <div><label for="f_sector">Sector</label><select id="f_sector">${Object.keys(SECTORS).map(c=>`<option ${c===(s?.sector||'Technology')?'selected':''}>${c}</option>`).join('')}</select></div>
+ ${FIELDS.map(([k,l,t])=>`<div><label for="f_${k}">${l}</label><input id="f_${k}" type="number" step="any" inputmode="decimal" value="${isN(m[k])?(t==='pct'?+(m[k]*100).toFixed(4):+m[k].toFixed(6)):''}"></div>`).join('')}</div>
+ <h3>Price history</h3><p class="small muted">Paste a CSV with Date and Close (or Adj Close) columns, or choose the file. Currently ${s?s.prices.length:0} prices.</p><input type="file" id="f_file" accept=".csv,text/csv"><textarea id="f_csv" placeholder="Date,Close&#10;2025-01-02,187.30&#10;2025-01-03,188.10"></textarea>
+ <h3>Headlines</h3><p class="small muted">One per line, optionally starting with a date: 2026-11-30 | Company beats estimates.</p><textarea id="f_news">${esc((s?.news||[]).map(n=>(n.date?n.date+' | ':'')+n.title).join('\n'))}</textarea>
+ <div class="actions"><button class="primary" id="f_save">Save</button>${isNew?'<button id="f_sim">Fill with simulated data</button><button id="f_cancel">Cancel</button>':'<button id="f_del">Remove this stock</button>'}<span class="small muted" id="f_msg"></span></div>`;
+ const q=id=>host.querySelector('#'+id);
+ q('f_file').onchange=async e=>{const f=e.target.files[0];if(f)q('f_csv').value=await f.text()};
+ if(q('f_sim'))q('f_sim').onclick=()=>{const t=q('f_ticker').value.trim().toUpperCase()||'DEMO';const x=simulate(t,q('f_name').value||t,q('f_country').value,q('f_sector').value);upsert(x);closeEditor()};
+ if(q('f_cancel'))q('f_cancel').onclick=closeEditor;
+ if(q('f_del'))q('f_del').onclick=()=>{state.stocks=state.stocks.filter(x=>x!==s);state.sel=null;state.tab='score';render()};
+ q('f_save').onclick=()=>{const t=q('f_ticker').value.trim().toUpperCase();if(!t){q('f_msg').textContent='Ticker is required.';return}
+  const nm={};for(const[k,,ty]of FIELDS){const v=parseFloat(q('f_'+k).value);nm[k]=isN(v)?(ty==='pct'?v/100:v):null}
+  const csv=q('f_csv').value.trim(),pr=csv?parseCSV(csv):(s?.prices||[]);if(csv&&pr.length<2){q('f_msg').textContent='Could not read the CSV: it needs Date and Close columns.';return}
+  if(!isN(nm.price)&&pr.length)nm.price=pr.at(-1)[1];if(!isN(nm.pe)&&isN(nm.eps)&&nm.eps>0&&nm.price)nm.pe=nm.price/nm.eps;if(!isN(nm.pb)&&isN(nm.bvps)&&nm.bvps>0&&nm.price)nm.pb=nm.price/nm.bvps;
+  const old=Object.fromEntries((s?.news||[]).map(n=>[n.title,n]));const nw=q('f_news').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const mm=l.match(/^(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/);const title=mm?mm[2]:l;return{...(old[title]||{}),date:mm?mm[1]:null,title}});
+  const country=q('f_country').value;upsert({ticker:t,name:q('f_name').value.trim()||t,country,sector:q('f_sector').value,currency:COUNTRIES[country].cur,m:nm,prices:pr,news:nw,synthetic:false});if(isNew)closeEditor()}}
+function upsert(x){const i=state.stocks.findIndex(s=>s.ticker===x.ticker);if(i>=0)state.stocks[i]=x;else state.stocks.push(x);state.sel=x.ticker;render()}
+function closeEditor(){$('#editorBand').hidden=true;$('#editor').innerHTML=''}
+function openImport(){$('#editorBand').hidden=false;$('#editor').innerHTML=`<h2>Import live data</h2><p>Claude pages cannot reach the internet, so fetch data on your computer with the StockEval exporter and load the file here:</p>
+ <pre><code>git clone https://github.com/rogeriohblima/market-share-assessment
+cd market-share-assessment &amp;&amp; pip install -e .
+python -m stockeval.export AAPL PETR4.SA ITUB4.SA -o stockeval-data.json</code></pre>
+ <input type="file" id="i_file" accept=".json,application/json"><p class="small muted">Or paste the JSON:</p><textarea id="i_txt"></textarea>
+ <div class="actions"><button class="primary" id="i_go">Import</button><label style="display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="i_rm" checked style="width:20px;min-height:20px"> Remove simulated samples</label><button id="i_cancel">Cancel</button><span class="small muted" id="i_msg"></span></div>`;
+ $('#i_file').onchange=async e=>{const f=e.target.files[0];if(f)$('#i_txt').value=await f.text()};$('#i_cancel').onclick=closeEditor;
+ $('#i_go').onclick=()=>{try{const d=JSON.parse($('#i_txt').value);if(!d||!Array.isArray(d.stocks))throw new Error('missing "stocks" list');if($('#i_rm').checked)state.stocks=state.stocks.filter(s=>!s.synthetic);
+  for(const x of d.stocks){if(!x.ticker||!Array.isArray(x.prices))continue;const m={};for(const[k]of FIELDS){const v=x.m?.[k];m[k]=isN(v)?v:null}upsert({ticker:String(x.ticker).toUpperCase(),name:String(x.name||x.ticker),country:COUNTRIES[x.country]?x.country:'United States',sector:SECTORS[x.sector]?x.sector:'Industrials',currency:String(x.currency||'USD'),m,prices:x.prices.filter(p=>Array.isArray(p)&&isN(p[1])).map(p=>[String(p[0]).slice(0,10),p[1]]),news:(x.news||[]).map(n=>({date:n.date?String(n.date).slice(0,10):null,title:String(n.title||''),publisher:String(n.publisher||''),url:String(n.url||'')})).filter(n=>n.title),synthetic:!!x.synthetic})}
+  for(const[c,v]of Object.entries(d.macro||{}))if(state.macro[c])for(const k of['policy','lt','inflation','fx6m','regime'])if(isN(v[k]))state.macro[c][k]=v[k];
+  closeEditor();render();window.scrollTo({top:0})}catch(e){$('#i_msg').textContent='Could not import: '+e.message}}}
+
+// ---------- macro + method
+function renderMacro(){const used=new Set(state.stocks.map(s=>s.country));
+ $('#macro').innerHTML=`<thead><tr><th>Country</th><th class="n">Policy rate %</th><th class="n">10y yield %</th><th class="n">Inflation %</th><th class="n">Currency vs USD, 6m %</th><th class="n">Index vs 200d avg %</th></tr></thead><tbody>${Object.keys(state.macro).filter(c=>used.has(c)).map(c=>`<tr><td>${esc(c)} <span class="muted small">${COUNTRIES[c].cur}</span></td>${['policy','lt','inflation','fx6m','regime'].map(k=>`<td class="n"><input aria-label="${esc(c)} ${k}" data-c="${esc(c)}" data-k="${k}" type="number" step="0.05" value="${isN(state.macro[c][k])?+(state.macro[c][k]*100).toFixed(3):''}" placeholder="${k==='fx6m'?'+ = weaker':'n/a'}" style="max-width:120px;text-align:right"></td>`).join('')}</tr>`).join('')}</tbody>`;
+ $('#bazin').value=+(state.bazin*100).toFixed(2)}
+$('#method').innerHTML=`<p>Each of eight modules turns its inputs into signals scored 0–100; a module's score is the weighted mean of signals with data. The objective then weights the modules (missing modules have their weight redistributed):</p><div class="scroll"><table><thead><tr><th>Module</th>${Object.values(OBJ).map(o=>`<th class="n">${o}</th>`).join('')}</tr></thead><tbody>${COMPONENTS.map(k=>`<tr><td>${LABELS[k]}</td>${Object.keys(OBJ).map(o=>`<td class="n">${PROFILES[o][k]}%</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+<p><b>Graham</b>: the seven defensive-investor criteria, Graham Number √(22.5 × EPS × BVPS) and the revised formula V = EPS × (8.5 + 2g) × 4.4 / Y, with Y the local 10-year yield plus 1 pp. <b>Fundamentals</b>: ROE, ROA, margins, leverage, liquidity, free-cash-flow yield, growth, multiples, Piotroski F-Score, Altman Z-Score. <b>Dividends</b>: yield and spread over the 10-year bond, payout, coverage, growth, history and Décio Bazin's fair price. <b>Technical</b>: SMA 50/200, RSI, MACD, 1/3/12-month momentum. <b>Growth potential</b>: log-linear trend and R², volatility, drawdown and a 12-month Monte Carlo projection. <b>Peers</b>: percentile against same-sector stocks in your list. <b>Macro</b>: real rates × sector rate sensitivity, earnings yield vs bonds, currency trend × sector FX exposure, market regime, inflation. <b>News</b>: Claude rates each headline's likely price impact (keyword estimate otherwise), weighted by event type and a 7-day half-life.</p>`;
+
+// ---------- events
+document.addEventListener('click',e=>{const o=e.target.closest('[data-obj]');if(o){state.objective=o.dataset.obj;state.weights=null;render();return}
+ const t=e.target.closest('tr.pick');if(t){state.sel=t.dataset.t;render();$('#detailBand').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return}
+ const tb=e.target.closest('[data-tab]');if(tb){state.tab=tb.dataset.tab;if(state.tab==='data')closeEditor();renderDetail();save()}});
+document.addEventListener('keydown',e=>{const t=e.target.closest?.('tr.pick');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}});
+$('#macro').addEventListener('change',e=>{const i=e.target.closest('input[data-c]');if(!i)return;const v=parseFloat(i.value);state.macro[i.dataset.c][i.dataset.k]=isN(v)?v/100:null;render()});
+$('#bazin').onchange=e=>{const v=parseFloat(e.target.value);if(isN(v)&&v>0){state.bazin=v/100;render()}};
+const leaveData=()=>{if(state.tab==='data'){state.tab='score';renderDetail()}};
+$('#addBtn').onclick=()=>{leaveData();$('#editorBand').hidden=false;renderEditor(null);$('#editorBand').scrollIntoView()};
+$('#importBtn').onclick=()=>{leaveData();openImport();$('#editorBand').scrollIntoView()};
+$('#resetBtn').onclick=()=>{const keep=state.stocks.filter(s=>!s.synthetic);const d=defaults();state.stocks=[...keep,...d.stocks.filter(x=>!keep.some(k=>k.ticker===x.ticker))];render()};
+
+let sampleFn=null;
+render();
+if(window.claude?.use)window.claude.use('sample').then(f=>{if(f){sampleFn=f;renderDetail()}}).catch(()=>{});
+}
+</script>
+</body>
+</html>

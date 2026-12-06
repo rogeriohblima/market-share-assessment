@@ -43,6 +43,20 @@ streamlit run app.py
 
 Choose **Live** in the sidebar for real data (internet required) or **Demo** for offline simulated data.
 
+## Web version (runs inside Claude or any browser)
+
+`web/index.html` is a self-contained JavaScript port of the scoring engine, published as a Claude artifact.
+Open it directly in a browser, or use it in Claude, where it also asks Claude to rate each headline's
+market impact and to explain a stock's score.
+
+Pages hosted in Claude cannot reach the internet, so live data is fetched with the exporter and imported:
+
+```bash
+python -m stockeval.export AAPL PETR4.SA ITUB4.SA -o stockeval-data.json   # then "Import data" in the page
+```
+
+You can also add stocks by hand: paste a price-history CSV (Yahoo Finance or stooq) and type the ratios.
+
 ## How the score works
 
 1. Each module returns signals scored 0–100 (linear mappings between a "bad" and a "good" threshold, documented in code).
@@ -79,6 +93,7 @@ stockeval/
   config.py                 Stock universe, country macro references, sector sensitivities
   models.py                 Data classes (profile, metrics, statements, news, macro)
   engine.py                 Orchestrates data fetching, peers, news and scoring
+  export.py                 JSON exporter for the web version
   data/
     yahoo.py                Live provider: yfinance + Google News RSS (currency normalization)
     demo.py                 Deterministic synthetic provider
@@ -88,6 +103,7 @@ stockeval/
     peers.py, macro.py, news.py, scoring.py
   ui/charts.py              Plotly figures
 tests/                      pytest suite (no network needed)
+web/index.html              Browser / Claude artifact version
 ```
 
 ## Data notes and limitations
