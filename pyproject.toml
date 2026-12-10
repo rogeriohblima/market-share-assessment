@@ -3,7 +3,7 @@ name = "stockeval"
 version = "0.1.0"
 description = "Independent, objective-driven stock evaluation: Graham value, fundamentals, dividends, chart analysis, macro context and news sentiment."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
     "streamlit>=1.40",
@@ -15,7 +15,10 @@ dependencies = [
     "vaderSentiment>=3.3",
 ]
 
-[project.optional-dependencies]
+[project.scripts]
+stockeval-export = "stockeval.export:main"
+
+[dependency-groups]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [build-system]

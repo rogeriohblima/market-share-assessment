@@ -1,7 +1,8 @@
 # StockEval — Independent Stock Evaluation
 
 [![CI](https://github.com/rogeriohblima/market-share-assessment/actions/workflows/ci.yml/badge.svg)](https://github.com/rogeriohblima/market-share-assessment/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 StockEval scores stocks from several global exchanges **against your own investment objective**:
@@ -33,12 +34,13 @@ Every score is transparent: you can see which signal produced it, which value it
 
 ## Quick start
 
+Dependencies are managed with [uv](https://docs.astral.sh/uv/) (`uv.lock` pins every version).
+
 ```bash
 git clone https://github.com/rogeriohblima/market-share-assessment.git
 cd market-share-assessment
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-streamlit run app.py
+uv sync                     # creates .venv with app + dev dependencies
+uv run streamlit run app.py
 ```
 
 Choose **Live** in the sidebar for real data (internet required) or **Demo** for offline simulated data.
@@ -52,7 +54,7 @@ market impact and to explain a stock's score.
 Pages hosted in Claude cannot reach the internet, so live data is fetched with the exporter and imported:
 
 ```bash
-python -m stockeval.export AAPL PETR4.SA ITUB4.SA -o stockeval-data.json   # then "Import data" in the page
+uv run stockeval-export AAPL PETR4.SA ITUB4.SA -o stockeval-data.json   # then "Import data" in the page
 ```
 
 You can also add stocks by hand: paste a price-history CSV (Yahoo Finance or stooq) and type the ratios.
@@ -119,9 +121,12 @@ web/index.html              Browser / Claude artifact version
 ## Development
 
 ```bash
-pytest -q          # tests
-ruff check .       # lint
-ruff format .      # format
+uv run pytest -q           # tests
+uv run ruff check .        # lint
+uv run ruff format .       # format
+uv add <package>           # add a runtime dependency
+uv add --dev <package>     # add a dev dependency
+uv lock --upgrade          # refresh pinned versions
 ```
 
 ## Disclaimer

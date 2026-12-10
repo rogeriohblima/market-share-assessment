@@ -1,8 +1,8 @@
 """Export live data as JSON for the StockEval web version (Claude artifact).
 
 Usage:
-    python -m stockeval.export AAPL PETR4.SA ITUB4.SA > stockeval-data.json
-    python -m stockeval.export --demo KO PEP          # synthetic data, offline
+    uv run stockeval-export AAPL PETR4.SA ITUB4.SA -o stockeval-data.json
+    uv run stockeval-export --demo KO PEP              # synthetic data, offline
 
 The artifact cannot reach the internet, so data is fetched here and imported there.
 """

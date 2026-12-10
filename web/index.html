@@ -350,8 +350,8 @@ function upsert(x){const i=state.stocks.findIndex(s=>s.ticker===x.ticker);if(i>=
 function closeEditor(){$('#editorBand').hidden=true;$('#editor').innerHTML=''}
 function openImport(){$('#editorBand').hidden=false;$('#editor').innerHTML=`<h2>Import live data</h2><p>Claude pages cannot reach the internet, so fetch data on your computer with the StockEval exporter and load the file here:</p>
  <pre><code>git clone https://github.com/rogeriohblima/market-share-assessment
-cd market-share-assessment &amp;&amp; pip install -e .
-python -m stockeval.export AAPL PETR4.SA ITUB4.SA -o stockeval-data.json</code></pre>
+cd market-share-assessment &amp;&amp; uv sync
+uv run stockeval-export AAPL PETR4.SA ITUB4.SA -o stockeval-data.json</code></pre>
  <input type="file" id="i_file" accept=".json,application/json"><p class="small muted">Or paste the JSON:</p><textarea id="i_txt"></textarea>
  <div class="actions"><button class="primary" id="i_go">Import</button><label style="display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="i_rm" checked style="width:20px;min-height:20px"> Remove simulated samples</label><button id="i_cancel">Cancel</button><span class="small muted" id="i_msg"></span></div>`;
  $('#i_file').onchange=async e=>{const f=e.target.files[0];if(f)$('#i_txt').value=await f.text()};$('#i_cancel').onclick=closeEditor;
