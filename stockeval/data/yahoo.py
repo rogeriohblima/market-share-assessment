@@ -11,6 +11,7 @@ from urllib.parse import quote_plus
 import pandas as pd
 
 from stockeval import config
+from stockeval.data import macro_live
 from stockeval.data.provider import DataError
 from stockeval.models import CompanyProfile, MacroContext, Metrics, NewsItem, Statements, StockData
 
@@ -87,6 +88,7 @@ class YahooProvider:
         self._yf = yfinance
         self.history_period = history_period
         self._fx_cache: dict[tuple[str, str], float | None] = {}
+        self._live_macro: dict[str, dict] = {}
 
     # ------------------------------------------------------------------ helpers
     def _fx(self, base: str, quote: str) -> float | None:
@@ -235,15 +237,9 @@ class YahooProvider:
     # ------------------------------------------------------------------ macro
     def get_macro(self, country: str, overrides: dict | None = None) -> MacroContext:
         cfg = config.COUNTRIES.get(country, config.COUNTRIES["United States"])
-        overrides = overrides or {}
-        long_yield, source = cfg.long_term_yield, "reference"
-        if cfg.yield_ticker and "long_term_yield" not in overrides:
-            try:
-                hist = self._yf.Ticker(cfg.yield_ticker).history(period="5d")
-                if not hist.empty:
-                    long_yield, source = float(hist["Close"].dropna().iloc[-1]) / 100, "live + reference"
-            except Exception as exc:  # noqa: BLE001
-                log.warning("Yield lookup failed: %s", exc)
+        if cfg.name not in self._live_macro:
+            self._live_macro[cfg.name] = macro_live.fetch_country(cfg.name)
+        rates = macro_live.resolve(cfg.name, self._live_macro[cfg.name], overrides)
 
         fx_symbol = "DX-Y.NYB" if cfg.currency == "USD" else f"{cfg.currency}=X"
         usd_per_local, fx_change = (1.0 if cfg.currency == "USD" else None), None
@@ -268,14 +264,15 @@ class YahooProvider:
         return MacroContext(
             country=cfg.name,
             currency=cfg.currency,
-            policy_rate=overrides.get("policy_rate", cfg.policy_rate),
-            long_term_yield=overrides.get("long_term_yield", long_yield),
-            inflation=overrides.get("inflation", cfg.inflation),
+            policy_rate=rates.values["policy_rate"],
+            long_term_yield=rates.values["long_term_yield"],
+            inflation=rates.values["inflation"],
             usd_per_local=usd_per_local,
             fx_change_6m=fx_change,
             benchmark=cfg.benchmark,
             benchmark_prices=bench,
-            rates_source=source if not overrides else "user override",
+            sources=rates.sources,
+            as_of=rates.as_of,
         )
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 
 import pandas as pd
@@ -172,7 +172,13 @@ class MacroContext:
     fx_change_6m: float | None = None  # > 0 means the local currency depreciated vs USD
     benchmark: str = ""
     benchmark_prices: pd.Series | None = None
-    rates_source: str = "reference"
+    sources: dict[str, str] = field(default_factory=dict)  # field -> where the value came from
+    as_of: dict[str, date] = field(default_factory=dict)  # field -> observation date
+
+    @property
+    def rates_source(self) -> str:
+        kinds = {"live" if not s.startswith(("Reference", "User")) else s.split(" ")[0].lower() for s in self.sources.values()}
+        return " + ".join(sorted(kinds)) or "reference"
 
     @property
     def real_rate(self) -> float:

@@ -93,7 +93,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 
 <section class="band"><div class="wrap">
   <h2>Market assumptions by country</h2>
-  <p class="muted small">Rates drive the macro score, the Graham formula and the dividend spread. Defaults are reference values from Dec 2025: update them to today's figures.</p>
+  <p class="muted small">Rates drive the macro score, the Graham formula and the dividend spread. Defaults are the official figures as of 10 Dec 2026 (Fed, Copom, BoE, ECB, BoJ, Bank of Canada; national CPI and 10-year yields). Importing data from the exporter refreshes them from live sources. Edit any value to override it.</p>
   <div class="scroll"><table class="stack" id="macro"></table></div>
   <div class="form" style="margin-top:16px;max-width:520px">
     <div><label for="bazin">Bazin required yield %</label><input id="bazin" type="number" step="0.5" min="1" max="20"></div>
@@ -125,7 +125,8 @@ const PROFILES={
  dividends:{dividends:40,fundamentals:20,graham:10,macro:10,peers:5,growth:5,technical:5,news:5},
  chart:{growth:55,technical:45,fundamentals:0,graham:0,dividends:0,peers:0,macro:0,news:0}};
 const SECTORS={'Basic Materials':[-.2,.8,.8],'Communication Services':[-.4,-.2,.4],'Consumer Cyclical':[-.6,-.5,.9],'Consumer Defensive':[-.3,-.2,.2],'Energy':[0,.7,.7],'Financial Services':[.5,0,.7],'Healthcare':[-.2,.1,.2],'Industrials':[-.3,.3,.8],'Real Estate':[-1,-.2,.6],'Technology':[-.6,.2,.7],'Utilities':[-.8,-.3,.1]};
-const COUNTRIES={'United States':{cur:'USD',policy:.0375,lt:.0415,inflation:.028},'Brazil':{cur:'BRL',policy:.15,lt:.137,inflation:.046},'United Kingdom':{cur:'GBP',policy:.04,lt:.045,inflation:.036},'Germany':{cur:'EUR',policy:.02,lt:.027,inflation:.022},'France':{cur:'EUR',policy:.02,lt:.035,inflation:.01},'Japan':{cur:'JPY',policy:.0075,lt:.019,inflation:.029},'Canada':{cur:'CAD',policy:.0225,lt:.032,inflation:.022}};
+const MACRO_REF='2026-12-10';
+const COUNTRIES={'United States':{cur:'USD',policy:.04125,lt:.0492,inflation:.037},'Brazil':{cur:'BRL',policy:.1375,lt:.153,inflation:.0463},'United Kingdom':{cur:'GBP',policy:.04,lt:.053,inflation:.036},'Germany':{cur:'EUR',policy:.025,lt:.0321,inflation:.026},'France':{cur:'EUR',policy:.025,lt:.0465,inflation:.029},'Japan':{cur:'JPY',policy:.0125,lt:.0287,inflation:.023},'Canada':{cur:'CAD',policy:.0275,lt:.0379,inflation:.031}};
 const NEWS_CATS={'Earnings':1.5,'Guidance':1.6,'M&A':1.4,'Legal & regulatory':1.4,'Analyst rating':1.2,'Capital return':1.1,'Management':1.1,'Product & operations':1,'Macro & market':.8,'General':1};
 const FIELDS=[['price','Price','num'],['eps','EPS (TTM)','num'],['bvps','Book value / share','num'],['pe','P/E','num'],['pb','P/B','num'],['evEbitda','EV/EBITDA','num'],['peg','PEG','num'],['roe','ROE %','pct'],['roa','ROA %','pct'],['netMargin','Net margin %','pct'],['opMargin','Operating margin %','pct'],['de','Debt / equity (x)','num'],['currentRatio','Current ratio','num'],['revGrowth','Revenue growth YoY %','pct'],['epsGrowth','Earnings growth YoY %','pct'],['epsCagr','EPS growth, multi-year CAGR %','pct'],['fcfYield','Free-cash-flow yield %','pct'],['divYield','Dividend yield %','pct'],['payout','Payout ratio %','pct'],['divYears','Consecutive years paying dividends','num'],['divCagr','Dividend growth 5y CAGR %','pct'],['avgDiv5y','Avg annual dividend / share (5y)','num'],['mcapUsdB','Market cap (USD billions)','num'],['profitableYears','Profitable years','num'],['totalYears','Years of earnings data','num'],['piotroski','Piotroski F-Score (0-9)','num'],['altmanZ','Altman Z-Score','num'],['targetPrice','Analyst mean target price','num']];
 
@@ -244,10 +245,11 @@ function analyze(s){const c={fundamentals:fundamentals(s),graham:graham(s),divid
 
 // ---------- state
 let state={};const KEY='stockeval-v1';
-function defaults(){return{objective:'long_term',sel:null,tab:'score',bazin:.06,weights:null,macro:JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(COUNTRIES).map(([k,v])=>[k,{policy:v.policy,lt:v.lt,inflation:v.inflation,fx6m:null,regime:null}])))),stocks:SAMPLES.map(a=>simulate(...a))}}
+function defaults(){return{macroRef:MACRO_REF,objective:'long_term',sel:null,tab:'score',bazin:.06,weights:null,macro:JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(COUNTRIES).map(([k,v])=>[k,{policy:v.policy,lt:v.lt,inflation:v.inflation,fx6m:null,regime:null}])))),stocks:SAMPLES.map(a=>simulate(...a))}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 try{state=JSON.parse(localStorage.getItem(KEY))||defaults()}catch(e){state=defaults()}
 if(!state.stocks)state=defaults();
+if(state.macroRef!==MACRO_REF){state.macro=defaults().macro;state.macroRef=MACRO_REF}
 
 // ---------- rendering
 let results=[];

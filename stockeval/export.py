@@ -97,6 +97,8 @@ def macro_payload(macro: MacroContext) -> dict:
         "inflation": _r(macro.inflation),
         "fx6m": _r(macro.fx_change_6m),
         "regime": _r(regime),
+        "sources": macro.sources,
+        "asOf": {k: v.isoformat() for k, v in macro.as_of.items()},
     }
 
 

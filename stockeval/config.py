@@ -1,14 +1,16 @@
 """Static configuration: stock universe, country macro references and sector traits.
 
-Macro reference values are *defaults* used when live data is not available.
-They drift over time; every one of them can be overridden from the app sidebar.
+Macro reference values are the latest official figures known when they were last
+reviewed (see each value's date). At run time the app fetches live data where a
+free official source exists (``stockeval.data.macro_live``) and, field by field,
+keeps whichever observation is newer. Every value can be overridden in the sidebar.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-MACRO_REFERENCE_DATE = "2025-12"
+MACRO_REFERENCE_DATE = "2026-12-10"
 
 SECTORS = (
     "Basic Materials",
@@ -33,18 +35,34 @@ class CountryConfig:
     policy_rate: float  # reference central-bank rate (fraction)
     long_term_yield: float  # reference 10y government yield (fraction)
     inflation: float  # reference CPI YoY (fraction)
-    yield_ticker: str | None = None  # live 10y yield ticker, quoted in percent
+    # Observation date of each reference value (ISO): when the rate took effect,
+    # the yield was quoted, or the first day of the CPI reference month.
+    as_of: dict[str, str] = field(default_factory=dict)
     emerging: bool = False
 
 
+def _dates(policy: str, long_yield: str, cpi: str) -> dict[str, str]:
+    return {"policy_rate": policy, "long_term_yield": long_yield, "inflation": cpi}
+
+
+# Reviewed 2026-12-10. Sources: Fed (target range 4.00-4.25%, 9 Dec), Copom (Selic 13.75%, 9 Dec),
+# BoE (Bank Rate 4%, 5 Nov), ECB (deposit rate 2.50%, held 29 Oct), BoJ (1.25% since Sep),
+# Bank of Canada (2.75%, 9 Dec); CPI from BLS, IBGE, ONS, Destatis, INSEE, Statistics Japan
+# and Statistics Canada; 10y yields from FRED, Trading Economics, Tradeweb and the Bank of Canada.
 COUNTRIES: dict[str, CountryConfig] = {
-    "United States": CountryConfig("United States", "USD", "^GSPC", 0.0375, 0.0415, 0.028, yield_ticker="^TNX"),
-    "Brazil": CountryConfig("Brazil", "BRL", "^BVSP", 0.15, 0.137, 0.046, emerging=True),
-    "United Kingdom": CountryConfig("United Kingdom", "GBP", "^FTSE", 0.04, 0.045, 0.036),
-    "Germany": CountryConfig("Germany", "EUR", "^GDAXI", 0.02, 0.027, 0.022),
-    "France": CountryConfig("France", "EUR", "^FCHI", 0.02, 0.035, 0.010),
-    "Japan": CountryConfig("Japan", "JPY", "^N225", 0.0075, 0.019, 0.029),
-    "Canada": CountryConfig("Canada", "CAD", "^GSPTSE", 0.0225, 0.032, 0.022),
+    "United States": CountryConfig(
+        "United States", "USD", "^GSPC", 0.04125, 0.0492, 0.037, _dates("2026-12-10", "2026-12-09", "2026-11-01")
+    ),
+    "Brazil": CountryConfig(
+        "Brazil", "BRL", "^BVSP", 0.1375, 0.153, 0.0463, _dates("2026-12-10", "2026-11-12", "2026-10-01"), emerging=True
+    ),
+    "United Kingdom": CountryConfig(
+        "United Kingdom", "GBP", "^FTSE", 0.04, 0.053, 0.036, _dates("2026-11-05", "2026-10-28", "2026-10-01")
+    ),
+    "Germany": CountryConfig("Germany", "EUR", "^GDAXI", 0.025, 0.0321, 0.026, _dates("2026-09-16", "2026-12-08", "2026-11-01")),
+    "France": CountryConfig("France", "EUR", "^FCHI", 0.025, 0.0465, 0.029, _dates("2026-09-16", "2026-11-30", "2026-11-01")),
+    "Japan": CountryConfig("Japan", "JPY", "^N225", 0.0125, 0.0287, 0.023, _dates("2026-09-01", "2026-11-19", "2026-10-01")),
+    "Canada": CountryConfig("Canada", "CAD", "^GSPTSE", 0.0275, 0.0379, 0.031, _dates("2026-12-10", "2026-12-01", "2026-10-01")),
 }
 
 # ticker -> (company name, sector), grouped by country.

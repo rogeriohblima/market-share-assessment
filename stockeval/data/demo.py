@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from stockeval import config
+from stockeval.data import macro_live
 from stockeval.models import CompanyProfile, MacroContext, Metrics, NewsItem, Statements, StockData
 
 # sector -> (pe range, roe range, net-margin range, dividend-yield range, annual drift range)
@@ -227,7 +228,7 @@ class DemoProvider:
 
     def get_macro(self, country: str, overrides: dict | None = None) -> MacroContext:
         cfg = config.COUNTRIES.get(country, config.COUNTRIES["United States"])
-        overrides = overrides or {}
+        rates = macro_live.resolve(cfg.name, None, overrides)  # reference values only: no network
         rng = _rng(cfg.benchmark, "macro")
         index = pd.bdate_range(end=self.end, periods=2 * 252)
         bench = pd.Series(1000 * np.exp(np.cumsum(rng.normal(0.0003, 0.011, len(index)))), index=index)
@@ -235,12 +236,13 @@ class DemoProvider:
         return MacroContext(
             country=cfg.name,
             currency=cfg.currency,
-            policy_rate=overrides.get("policy_rate", cfg.policy_rate),
-            long_term_yield=overrides.get("long_term_yield", cfg.long_term_yield),
-            inflation=overrides.get("inflation", cfg.inflation),
+            policy_rate=rates.values["policy_rate"],
+            long_term_yield=rates.values["long_term_yield"],
+            inflation=rates.values["inflation"],
             usd_per_local=usd_rates.get(cfg.currency, 1.0),
             fx_change_6m=float(rng.normal(0, 0.05)),
             benchmark=cfg.benchmark,
             benchmark_prices=bench,
-            rates_source="reference (demo)" if not overrides else "user override",
+            sources=rates.sources,
+            as_of=rates.as_of,
         )

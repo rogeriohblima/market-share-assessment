@@ -98,6 +98,7 @@ stockeval/
   export.py                 JSON exporter for the web version
   data/
     yahoo.py                Live provider: yfinance + Google News RSS (currency normalization)
+    macro_live.py           Live rates and inflation from FRED, BCB, ECB and Bank of Canada
     demo.py                 Deterministic synthetic provider
   analysis/
     base.py                 Scoring primitives (Signal, ComponentScore)
@@ -113,8 +114,12 @@ web/index.html              Browser / Claude artifact version
 - Live data comes from Yahoo Finance through the unofficial `yfinance` library; it can be rate-limited or incomplete,
   especially for non-US companies. Free statements cover about four years, so Graham's 10- and 20-year tests use
   the history that is available.
-- Policy rates, long-term yields and inflation are **reference values** (see `MACRO_REFERENCE_DATE` in `config.py`).
-  The US 10-year yield, FX trends and index trends are fetched live when possible. Override any value in the sidebar.
+- Policy rates, 10-year yields and inflation are fetched live from official, key-free sources —
+  FRED (US), Banco Central do Brasil (Selic, IPCA), the ECB (deposit rate, German/French 10y) and the
+  Bank of Canada. Each value is compared with the reference figures in `config.py` (reviewed on
+  `MACRO_REFERENCE_DATE`, each with its own observation date) and the newer observation wins; stale live
+  series are discarded. The UK and Japan, and Brazil's 10-year yield, use the reference figures.
+  The sidebar shows the source and date of every value, and any value can be overridden.
 - Sector sensitivities to rates and FX are documented heuristics, not estimated betas.
 - News sentiment is lexicon-based and English-only.
 

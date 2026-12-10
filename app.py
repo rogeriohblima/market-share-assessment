@@ -11,6 +11,7 @@ import streamlit as st
 from stockeval import config
 from stockeval.analysis.base import verdict
 from stockeval.analysis.scoring import COMPONENT_LABELS, COMPONENTS, PROFILES
+from stockeval.data import macro_live
 from stockeval.data.demo import DemoProvider
 from stockeval.engine import AnalysisSettings, Engine, StockAnalysis
 from stockeval.models import Objective
@@ -22,6 +23,12 @@ DISCLAIMER = (
     "StockEval is an educational tool. Scores are produced by transparent heuristics on public "
     "data and are **not investment advice**. Always do your own research."
 )
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner="Fetching current interest rates and inflation...")
+def current_rates(source: str, country: str) -> macro_live.ResolvedRates:
+    live = macro_live.fetch_country(country) if source == "live" else None
+    return macro_live.resolve(country, live)
 
 
 @st.cache_resource(ttl=3600, show_spinner=False)
@@ -83,23 +90,23 @@ def sidebar() -> tuple[str, list[str], AnalysisSettings, bool]:
     overrides: dict[str, dict] = {}
     with st.sidebar.expander("Macro assumptions"):
         st.caption(
-            f"Reference values as of {config.MACRO_REFERENCE_DATE}. Live data replaces the US 10y yield "
-            "and FX trends when available. Adjust to reflect current conditions."
+            "Current values: official live sources where available (FRED, Banco Central do Brasil, ECB, "
+            f"Bank of Canada), otherwise reference figures reviewed on {config.MACRO_REFERENCE_DATE}. "
+            "The newer observation wins. Edit any value to override it."
         )
+        labels = {"policy_rate": "Policy %", "long_term_yield": "10y %", "inflation": "CPI %"}
         for country in selected_countries:
-            cfg = config.COUNTRIES[country]
-            st.markdown(f"**{country}** ({cfg.currency})")
-            c1, c2, c3 = st.columns(3)
-            policy = c1.number_input("Policy %", value=cfg.policy_rate * 100, step=0.25, key=f"pr_{country}")
-            long_y = c2.number_input("10y %", value=cfg.long_term_yield * 100, step=0.1, key=f"ly_{country}")
-            infl = c3.number_input("CPI %", value=cfg.inflation * 100, step=0.1, key=f"inf_{country}")
+            current = current_rates(source, country)
+            st.markdown(f"**{country}** ({config.COUNTRIES[country].currency})")
             changed = {}
-            if abs(policy / 100 - cfg.policy_rate) > 1e-9:
-                changed["policy_rate"] = policy / 100
-            if abs(long_y / 100 - cfg.long_term_yield) > 1e-9:
-                changed["long_term_yield"] = long_y / 100
-            if abs(infl / 100 - cfg.inflation) > 1e-9:
-                changed["inflation"] = infl / 100
+            for col, name in zip(st.columns(3), labels, strict=True):
+                default = round(current.values[name] * 100, 3)
+                value = col.number_input(labels[name], value=default, step=0.05, format="%.2f", key=f"{name}_{country}_{default}")
+                if abs(value - default) > 1e-9:
+                    changed[name] = value / 100
+            st.caption(
+                " · ".join(f"{labels[n].split(' ')[0]}: {current.sources[n]}, {current.as_of[n]:%Y-%m-%d}" for n in labels)
+            )
             if changed:
                 overrides[country] = changed
 
@@ -246,7 +253,10 @@ def detail_tab(analysis: StockAnalysis) -> None:
             f"{macro.fx_change_6m:+.1%}" if macro.fx_change_6m is not None else "n/a",
             help="Positive = local currency weakened against the US dollar.",
         )
-        st.caption(f"Benchmark {macro.benchmark}; rates source: {macro.rates_source}.")
+        st.caption(
+            f"Benchmark {macro.benchmark}. "
+            + " · ".join(f"{name.replace('_', ' ')}: {src} ({macro.as_of[name]:%Y-%m-%d})" for name, src in macro.sources.items())
+        )
 
     if stock.profile.summary:
         with st.expander("Business description"):
