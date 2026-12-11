@@ -17,3 +17,15 @@ def test_app_runs_in_demo_mode(monkeypatch):
     assert not at.exception
     assert len(at.tabs) == 5
     assert len(at.dataframe) > 0
+
+
+def test_app_explains_when_live_data_is_unavailable(monkeypatch):
+    from stockeval import engine
+
+    monkeypatch.setattr(macro_live, "fetch_country", lambda *a, **k: {})
+    monkeypatch.setattr(engine.Engine, "analyze", lambda self, tickers, settings: ([], ["AAPL: blocked"]))
+    at = AppTest.from_file(APP, default_timeout=120)
+    at.run()
+    at.sidebar.button[0].click().run()
+    assert not at.exception
+    assert any("No market data could be downloaded" in e.value for e in at.error)

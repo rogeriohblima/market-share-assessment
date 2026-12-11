@@ -399,8 +399,20 @@ def main() -> None:
         st.session_state["source"] = source
 
     results: list[StockAnalysis] | None = st.session_state.get("results")
-    for error in st.session_state.get("errors", []):
-        st.warning(error)
+    errors = st.session_state.get("errors", [])
+    if errors and results == [] and st.session_state.get("source") == "live":
+        st.error(
+            "No market data could be downloaded. Yahoo Finance sometimes rate-limits or blocks requests, "
+            "especially from cloud servers. Try again in a few minutes, or switch the data source to "
+            "**Demo** to explore the app with simulated data.",
+            icon="📡",
+        )
+        with st.expander("Details"):
+            for error in errors:
+                st.write(error)
+    else:
+        for error in errors:
+            st.warning(error)
 
     if not results:
         st.info("Choose an objective and some stocks in the sidebar, then press **Run analysis**.")

@@ -45,6 +45,19 @@ uv run streamlit run app.py
 
 Choose **Live** in the sidebar for real data (internet required) or **Demo** for offline simulated data.
 
+## Deploy to Streamlit Community Cloud
+
+The repository is ready for [Streamlit Community Cloud](https://streamlit.io/cloud), which installs
+dependencies straight from `uv.lock`:
+
+1. Sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub (or press **Deploy** in a local run).
+2. Create an app from `rogeriohblima/market-share-assessment`, branch `main`, main file `app.py`.
+3. Under *Advanced settings*, choose Python 3.13 (any version ≥ 3.11 works).
+
+Every push to `main` redeploys the app. Yahoo Finance may rate-limit cloud servers; when that happens the app
+says so and the **Demo** data source still works. Macro data comes from FRED, the Banco Central do Brasil,
+the ECB and the Bank of Canada, which do not need API keys.
+
 ## Web version (runs inside Claude or any browser)
 
 `web/index.html` is a self-contained JavaScript port of the scoring engine, published as a Claude artifact.
