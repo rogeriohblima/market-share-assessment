@@ -22,8 +22,9 @@ Every score is transparent: you can see which signal produced it, which value it
 | **Chart analysis** | Candlesticks, SMA 50/200, Bollinger bands, RSI, MACD, log-linear trend regression and a 12-month **Monte Carlo** projection. |
 | **Competitors** | Percentile ranking against same-sector peers (same country first, then other markets). |
 | **Macro context** | Real interest rates × sector rate sensitivity, equity risk premium, currency trend × sector FX exposure, market regime, inflation. |
-| **News** | Headlines from Yahoo Finance and Google News scored with VADER plus a finance lexicon, classified by event type and weighted by recency. |
-| **Selection** | Pick stocks by **country** (US, Brazil, UK, Germany, France, Japan, Canada) and **sector**, or type any Yahoo Finance symbol. |
+| **News** | Headlines from Yahoo Finance and Google News scored with VADER plus finance phrase rules, classified by event type and weighted by recency. Brazilian stocks also get Portuguese headlines from Google News Brasil, scored with a Portuguese finance lexicon. |
+| **Selection** | Choose **countries** (US, Brazil, UK, Germany, France, Japan, Canada), then the **largest companies**, every company in chosen **sectors**, the **largest companies of each sector**, or pick by hand. Size is ranked by current market cap (USD). Any Yahoo Finance symbol can be added. |
+| **Brazil (B3)** | About 100 B3 companies across all 11 sectors (one share class per company), Selic and IPCA from Banco Central do Brasil, BRL and Ibovespa context, Bazin's fair price, and B3 tickers typed without `.SA` (`PETR4`, `TAEE11`). |
 | **Demo mode** | Deterministic synthetic data so the app runs offline (and in CI). |
 
 | Stock detail | Chart analysis |
@@ -67,7 +68,10 @@ market impact and to explain a stock's score.
 Pages hosted in Claude cannot reach the internet, so live data is fetched with the exporter and imported:
 
 ```bash
-uv run stockeval-export AAPL PETR4.SA ITUB4.SA -o stockeval-data.json   # then "Import data" in the page
+uv run stockeval-export AAPL PETR4 ITUB4 -o stockeval-data.json   # then "Import data" in the page
+uv run stockeval-export --country Brazil --largest 10 -o b3-top10.json
+uv run stockeval-export --country Brazil --sector Utilities -o b3-utilities.json
+uv run stockeval-export --country Brazil --per-sector 1 -o b3-leaders.json
 ```
 
 You can also add stocks by hand: paste a price-history CSV (Yahoo Finance or stooq) and type the ratios.
@@ -134,7 +138,10 @@ web/index.html              Browser / Claude artifact version
   series are discarded. The UK and Japan, and Brazil's 10-year yield, use the reference figures.
   The sidebar shows the source and date of every value, and any value can be overridden.
 - Sector sensitivities to rates and FX are documented heuristics, not estimated betas.
-- News sentiment is lexicon-based and English-only.
+- News sentiment is lexicon- and rule-based (English, plus a Portuguese lexicon for Brazilian headlines).
+- The size ranking starts from reference market caps in `config.py` (`MARKET_CAP_REFERENCE_DATE`); in live
+  mode they are refreshed from Yahoo Finance, and a live value more than 4× away from the reference is
+  treated as a data error and ignored.
 
 ## Development
 

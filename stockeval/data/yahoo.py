@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote_plus
@@ -105,6 +106,30 @@ class YahooProvider:
                 log.warning("FX lookup %s failed: %s", symbol, exc)
                 self._fx_cache[key] = None
         return self._fx_cache[key]
+
+    # ------------------------------------------------------------------ size ranking
+    def get_market_caps(self, tickers: list[str], workers: int = 6) -> dict[str, float]:
+        """Current market caps in USD billions (one light quote request per ticker, in parallel).
+
+        Tickers that fail are left out, so callers fall back to the reference value.
+        """
+        from concurrent.futures import ThreadPoolExecutor
+
+        def one(ticker: str) -> tuple[str, float | None]:
+            try:
+                fast = self._yf.Ticker(ticker).fast_info
+                cap, currency = _f(fast["marketCap"]), fast["currency"] or "USD"
+            except Exception as exc:  # noqa: BLE001
+                log.info("Market cap unavailable for %s: %s", ticker, exc)
+                return ticker, None
+            pence = currency in ("GBp", "GBX")
+            rate = self._fx("GBP" if pence else currency.upper(), "USD")
+            if cap is None or not rate:
+                return ticker, None
+            return ticker, cap * rate / (100 if pence else 1) / 1e9
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return {t: v for t, v in pool.map(one, tickers) if v}
 
     # ------------------------------------------------------------------ stock
     def get_stock(self, ticker: str) -> StockData:
@@ -231,7 +256,14 @@ class YahooProvider:
                     items.append(item)
         except Exception as exc:  # noqa: BLE001
             log.warning("Yahoo news failed for %s: %s", ticker, exc)
-        items.extend(google_news(f'"{company_name}" stock', limit))
+        entry = config.lookup(ticker)
+        # The universe keeps the name people use ("Taesa"), not the legal one.
+        name = short_company_name(entry[0] if entry else company_name)
+        items.extend(google_news(f'"{name}" stock', limit))
+        if ticker.upper().endswith(".SA"):
+            # Brazilian outlets cover B3 companies far better than English-language feeds.
+            code = ticker.upper().removesuffix(".SA")
+            items.extend(google_news(f'"{name}" OR {code} ações', limit, language="pt-BR"))
         return dedupe(items)[:limit]
 
     # ------------------------------------------------------------------ macro
@@ -311,12 +343,30 @@ def _parse_yahoo_news(raw: dict) -> NewsItem | None:
     )
 
 
-def google_news(query: str, limit: int = 20) -> list[NewsItem]:
+GOOGLE_NEWS_EDITIONS = {"en-US": "hl=en-US&gl=US&ceid=US:en", "pt-BR": "hl=pt-BR&gl=BR&ceid=BR:pt-419"}
+
+_NAME_SUFFIXES = re.compile(
+    r"\s*(?:\(.*?\)|,?\s+(?:S\.?A\.?|Inc\.?|Corp(?:oration)?\.?|Ltd\.?|plc|N\.V\.|AG|SE|Holding|"
+    r"Participações|Empreendimentos e Participações))+\s*$",
+    re.IGNORECASE,
+)
+
+
+def short_company_name(name: str) -> str:
+    """'Petróleo Brasileiro S.A. - Petrobras' -> 'Petrobras'; 'Vale S.A.' -> 'Vale'."""
+    name = re.sub(r"\s*\(.*?\)", "", name)
+    if " - " in name:
+        name = name.split(" - ")[-1]
+    return _NAME_SUFFIXES.sub("", name).strip() or name
+
+
+def google_news(query: str, limit: int = 20, language: str = "en-US") -> list[NewsItem]:
     try:
         import feedparser
     except ImportError:
         return []
-    url = f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en"
+    edition = GOOGLE_NEWS_EDITIONS.get(language, GOOGLE_NEWS_EDITIONS["en-US"])
+    url = f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&{edition}"
     try:
         feed = feedparser.parse(url)
     except Exception as exc:  # noqa: BLE001
@@ -340,9 +390,15 @@ def google_news(query: str, limit: int = 20) -> list[NewsItem]:
     return items
 
 
+# Quote and data pages that news searches return alongside articles.
+_NOT_NEWS = re.compile(r"stock price,? news,? quote|price,? news,? quote|market cap\s*[–-]|cotação e histórico", re.IGNORECASE)
+
+
 def dedupe(items: list[NewsItem]) -> list[NewsItem]:
     seen, unique = set(), []
     for item in items:
+        if _NOT_NEWS.search(item.title):
+            continue
         key = "".join(ch for ch in item.title.lower() if ch.isalnum())[:80]
         if key and key not in seen:
             seen.add(key)

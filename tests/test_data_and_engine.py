@@ -12,7 +12,8 @@ def test_universe_helpers():
     assert config.country_for_ticker("ZZZZ") == "United States"
     peers = config.peers_for("ITUB4.SA", "Financial Services", "Brazil", 3)
     assert peers and all(config.lookup(p)[2] == "Brazil" for p in peers)
-    assert set(config.filter_universe(["Brazil"], ["Energy"])) == {"PETR4.SA", "PRIO3.SA"}
+    assert {"PETR4.SA", "PRIO3.SA"} <= set(config.filter_universe(["Brazil"], ["Energy"]))
+    assert all(config.lookup(t)[1] == "Energy" for t in config.filter_universe(["Brazil"], ["Energy"]))
     for country in config.UNIVERSE:
         assert country in config.COUNTRIES
     for _t, _n, sector, _c in config.all_universe_entries():

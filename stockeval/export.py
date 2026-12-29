@@ -3,6 +3,11 @@
 Usage:
     uv run stockeval-export AAPL PETR4.SA ITUB4.SA -o stockeval-data.json
     uv run stockeval-export --demo KO PEP              # synthetic data, offline
+    uv run stockeval-export --country Brazil --largest 10        # ten largest B3 companies
+    uv run stockeval-export --country Brazil --sector Utilities  # one sector, largest first
+    uv run stockeval-export --country Brazil --per-sector 1      # the leader of each sector
+
+B3 tickers may omit the .SA suffix (PETR4 = PETR4.SA).
 
 The artifact cannot reach the internet, so data is fetched here and imported there.
 """
@@ -129,7 +134,12 @@ def build(tickers: list[str], provider) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("tickers", nargs="+", help="Yahoo Finance symbols, e.g. AAPL PETR4.SA HSBA.L")
+    parser.add_argument("tickers", nargs="*", help="Yahoo Finance symbols, e.g. AAPL PETR4 HSBA.L")
+    parser.add_argument("--country", action="append", help="universe country (repeatable), e.g. Brazil")
+    parser.add_argument("--sector", action="append", help="universe sector (repeatable), e.g. Utilities")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--largest", type=int, metavar="N", help="the N largest companies")
+    group.add_argument("--per-sector", type=int, metavar="K", help="the K largest companies of each sector")
     parser.add_argument("--demo", action="store_true", help="use synthetic offline data")
     parser.add_argument("-o", "--output", help="write to this file instead of stdout")
     args = parser.parse_args(argv)
@@ -143,7 +153,19 @@ def main(argv: list[str] | None = None) -> int:
 
         provider = YahooProvider()
 
-    payload = build([t.upper() for t in args.tickers], provider)
+    tickers = [config.normalize_ticker(t) for t in args.tickers]
+    if args.country or args.sector or args.largest or args.per_sector:
+        pool = config.filter_universe(args.country, args.sector)
+        caps = provider.get_market_caps(pool)
+        if args.per_sector:
+            picked = config.select_stocks("sector_leaders", args.country, args.sector, per_sector=args.per_sector, live_caps=caps)
+        else:
+            picked = config.select_stocks("largest", args.country, args.sector, top_n=args.largest or len(pool), live_caps=caps)
+        tickers += picked
+    tickers = list(dict.fromkeys(tickers))
+    if not tickers:
+        parser.error("give tickers or a universe selection (--country / --sector / --largest / --per-sector)")
+    payload = build(tickers, provider)
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if args.output:
         with open(args.output, "w", encoding="utf-8") as fh:

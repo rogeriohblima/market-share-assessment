@@ -31,6 +31,11 @@ def current_rates(source: str, country: str) -> macro_live.ResolvedRates:
     return macro_live.resolve(country, live)
 
 
+@st.cache_data(ttl=6 * 3600, show_spinner="Ranking companies by current market cap...")
+def current_market_caps(tickers: tuple[str, ...]) -> dict[str, float]:
+    return get_engine("live").provider.get_market_caps(list(tickers))
+
+
 @st.cache_resource(ttl=3600, show_spinner=False)
 def get_engine(source: str) -> Engine:
     if source == "demo":
@@ -62,20 +67,56 @@ def sidebar() -> tuple[str, list[str], AnalysisSettings, bool]:
 
     st.sidebar.subheader("Stock selection")
     countries = st.sidebar.multiselect("Countries", list(config.UNIVERSE), default=["United States"])
-    sectors = st.sidebar.multiselect("Sectors", list(config.SECTORS))
-    options = config.filter_universe(countries, sectors)
+    mode = st.sidebar.radio(
+        "Select",
+        list(config.SELECTION_MODES),
+        format_func=config.SELECTION_MODES.get,
+        help="Size is ranked by market capitalization, converted to US dollars.",
+    )
+    sectors: list[str] = []
+    top_n, per_sector = 10, 2
+    if mode == "largest":
+        top_n = st.sidebar.slider("Number of companies", 3, 30, 10)
+    elif mode == "sector":
+        sectors = st.sidebar.multiselect("Sectors", list(config.SECTORS), default=["Financial Services"])
+        top_n = st.sidebar.slider("Up to", 1, 30, 10, help="Largest companies of the chosen sectors first.")
+    elif mode == "sector_leaders":
+        per_sector = st.sidebar.slider("Companies per sector", 1, 5, 1)
+        sectors = st.sidebar.multiselect("Only these sectors (optional)", list(config.SECTORS))
+    else:
+        sectors = st.sidebar.multiselect("Sectors", list(config.SECTORS))
+
+    live_caps: dict[str, float] | None = None
+    if source == "live" and mode != "manual":
+        if st.sidebar.checkbox(
+            "Rank by current market cap",
+            value=True,
+            help=f"Off: use reference market caps from {config.MARKET_CAP_REFERENCE_DATE} (faster).",
+        ):
+            live_caps = current_market_caps(tuple(config.filter_universe(countries, sectors)))
+
     names = {t: n for t, n, _s, _c in config.all_universe_entries()}
+    pool = config.select_stocks("manual", countries, sectors, live_caps=live_caps)
+    if mode == "manual":
+        picks = pool[:5]
+    else:
+        picks = config.select_stocks(mode, countries, sectors, top_n, per_sector, live_caps)
+        if mode == "sector":
+            picks = picks[:top_n]
     tickers = st.sidebar.multiselect(
         "Stocks",
-        options,
-        default=options[:5],
-        format_func=lambda t: f"{t} — {names.get(t, t)}",
+        pool,
+        default=picks,
+        format_func=lambda t: f"{t.removesuffix('.SA')} — {names.get(t, t)}",
+        key=f"stocks_{mode}_{countries}_{sectors}_{top_n}_{per_sector}_{bool(live_caps)}",
+        help="Pre-filled from the selection above; add or remove stocks freely.",
     )
     custom = st.sidebar.text_input(
-        "Other tickers (Yahoo symbols, comma separated)",
-        placeholder="e.g. NFLX, BBDC3.SA, ASML.AS",
+        "Other tickers (comma separated)",
+        placeholder="e.g. NFLX, PETR3, BBDC3, ASML.AS",
+        help="Yahoo Finance symbols. Brazilian B3 tickers work without the .SA suffix.",
     )
-    extra = [t.strip().upper() for t in custom.split(",") if t.strip()]
+    extra = [config.normalize_ticker(t) for t in custom.split(",") if t.strip()]
     selected = list(dict.fromkeys(tickers + extra))
 
     with st.sidebar.expander("Score weights"):
@@ -168,6 +209,9 @@ def ranking_tab(results: list[StockAnalysis]) -> None:
             "Company": a.stock.profile.name,
             "Country": a.stock.profile.country,
             "Sector": a.stock.profile.sector,
+            "Market cap": f"{a.stock.metrics.market_cap / 1e9:,.1f}B {a.stock.profile.currency}"
+            if a.stock.metrics.market_cap
+            else "n/a",
             "Score": a.card.overall,
             "Verdict": a.card.verdict,
             "Data coverage": f"{a.card.confidence:.0%}",

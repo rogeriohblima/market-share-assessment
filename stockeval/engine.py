@@ -99,6 +99,7 @@ class Engine:
         """Return analyses (sorted by overall score) and a list of error messages."""
         errors: list[str] = []
         stocks = []
+        tickers = list(dict.fromkeys(config.normalize_ticker(t) for t in tickers))
         for data in self._fetch_many(tickers):
             if isinstance(data, DataError):
                 errors.append(str(data))

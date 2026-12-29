@@ -206,6 +206,10 @@ class DemoProvider:
         )
         return StockData(profile, metrics, statements, prices, dividends, is_synthetic=True)
 
+    def get_market_caps(self, tickers: list[str]) -> dict[str, float]:
+        """Offline mode ranks by the reference market caps."""
+        return {t: config.MARKET_CAP_REFERENCE[t] for t in tickers if t in config.MARKET_CAP_REFERENCE}
+
     def get_news(self, ticker: str, company_name: str, limit: int = 25) -> list[NewsItem]:
         rng = _rng(ticker, "news")
         bias = rng.normal(0, 0.5)
