@@ -8,6 +8,7 @@ from plotly.subplots import make_subplots
 from stockeval.analysis import technical
 from stockeval.analysis.scoring import COMPONENT_LABELS
 from stockeval.engine import StockAnalysis
+from stockeval.i18n import get_language, t, tr
 
 # Categorical slots (fixed order) and chart chrome.
 BLUE, ORANGE, AQUA, VIOLET = "#257de0", "#f47230", "#00b894", "#6a4ce2"
@@ -39,6 +40,7 @@ def _layout(fig: go.Figure, height: int, title: str | None = None) -> go.Figure:
         hoverlabel=dict(bgcolor="#ffffff", font_color=INK, bordercolor=AXIS),
         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
         bargap=0.35,
+        separators=",." if get_language() == "pt" else ".,",
     )
     fig.update_xaxes(showgrid=False, linecolor=AXIS, ticks="outside", tickcolor=AXIS)
     fig.update_yaxes(gridcolor=GRID, zeroline=False, linecolor=AXIS)
@@ -53,14 +55,14 @@ def ranking_bar(analyses: list[StockAnalysis]) -> go.Figure:
             y=[a.stock.ticker for a in rows],
             orientation="h",
             marker=dict(color=BLUE, cornerradius=4),
-            text=[f"{a.card.overall:.0f} · {a.card.verdict}" for a in rows],
+            text=[f"{a.card.overall:.0f} · {tr(a.card.verdict)}" for a in rows],
             textposition="outside",
             textfont=dict(color=INK),
             customdata=[a.stock.profile.name for a in rows],
-            hovertemplate="<b>%{y}</b> %{customdata}<br>Score %{x:.1f}<extra></extra>",
+            hovertemplate="<b>%{y}</b> %{customdata}<br>" + t("Score") + " %{x:.1f}<extra></extra>",
         )
     )
-    fig.update_xaxes(range=[0, 115], title="Overall score (0-100)", showgrid=True, gridcolor=GRID)
+    fig.update_xaxes(range=[0, 115], title=t("Overall score (0-100)"), showgrid=True, gridcolor=GRID)
     return _layout(fig, max(220, 48 * len(rows) + 60))
 
 
@@ -68,10 +70,10 @@ def component_bars(analysis: StockAnalysis) -> go.Figure:
     card = analysis.card
     keys = [k for k in COMPONENT_LABELS if card.weights.get(k, 0) > 0]
     scores = [card.components[k].score for k in keys]
-    labels = [f"{COMPONENT_LABELS[k]} ({card.weights[k]:.0f}%)" for k in keys][::-1]
+    labels = [f"{tr(COMPONENT_LABELS[k])} ({card.weights[k]:.0f}%)" for k in keys][::-1]
     values = [s if s is not None else 0 for s in scores][::-1]
     colors = [score_color(s) for s in scores][::-1]
-    text = [f"{s:.0f}" if s is not None else "no data" for s in scores][::-1]
+    text = [f"{s:.0f}" if s is not None else t("no data") for s in scores][::-1]
     fig = go.Figure(
         go.Bar(
             x=values,
@@ -81,11 +83,11 @@ def component_bars(analysis: StockAnalysis) -> go.Figure:
             text=text,
             textposition="outside",
             textfont=dict(color=INK),
-            hovertemplate="%{y}<br>Score %{x:.1f}<extra></extra>",
+            hovertemplate="%{y}<br>" + t("Score") + " %{x:.1f}<extra></extra>",
         )
     )
     fig.add_vline(x=50, line=dict(color=AXIS, width=1))
-    fig.update_xaxes(range=[0, 110], title="Component score (weight in objective)")
+    fig.update_xaxes(range=[0, 110], title=t("Component score (weight in objective)"))
     return _layout(fig, 50 * len(keys) + 70)
 
 
@@ -106,7 +108,7 @@ def price_chart(analysis: StockAnalysis, show_projection: bool = True, years: fl
         shared_xaxes=True,
         vertical_spacing=0.03,
         row_heights=[0.55, 0.12, 0.16, 0.17],
-        subplot_titles=("Price", "Volume", "RSI (14)", "MACD (12, 26, 9)"),
+        subplot_titles=(t("Price"), t("Volume"), tr("RSI (14)"), "MACD (12, 26, 9)"),
     )
     fig.add_trace(
         go.Candlestick(
@@ -115,7 +117,7 @@ def price_chart(analysis: StockAnalysis, show_projection: bool = True, years: fl
             high=view["High"],
             low=view["Low"],
             close=view["Close"],
-            name="Price",
+            name=t("Price"),
             increasing_line_color=UP,
             decreasing_line_color=DOWN,
             increasing_line_width=1,
@@ -129,7 +131,7 @@ def price_chart(analysis: StockAnalysis, show_projection: bool = True, years: fl
             x=bands.index,
             y=bands["upper"],
             line=dict(color=AXIS, width=1),
-            name="Bollinger bands",
+            name=t("Bollinger bands"),
             legendgroup="bb",
             hoverinfo="skip",
         ),
@@ -162,7 +164,7 @@ def price_chart(analysis: StockAnalysis, show_projection: bool = True, years: fl
                 x=fitted.index,
                 y=fitted,
                 line=dict(color=VIOLET, width=2, dash="dot"),
-                name=f"Log trend ({trend.annual_growth:+.1%}/yr)",
+                name=t("Log trend ({growth}/yr)", growth=tr(f"{trend.annual_growth:+.1%}")),
             ),
             row=1,
             col=1,
@@ -175,7 +177,7 @@ def price_chart(analysis: StockAnalysis, show_projection: bool = True, years: fl
                 x=q.index,
                 y=q["p90"],
                 line=dict(color=AQUA, width=1),
-                name="Projection 10-90%",
+                name=t("Projection 10-90%"),
                 legendgroup="proj",
                 hovertemplate="P90 %{y:.2f}<extra></extra>",
             ),
@@ -201,8 +203,8 @@ def price_chart(analysis: StockAnalysis, show_projection: bool = True, years: fl
                 x=q.index,
                 y=q["p50"],
                 line=dict(color=AQUA, width=2),
-                name="Projected median",
-                hovertemplate="Median %{y:.2f}<extra></extra>",
+                name=t("Projected median"),
+                hovertemplate=t("Median") + " %{y:.2f}<extra></extra>",
             ),
             row=1,
             col=1,
@@ -215,7 +217,7 @@ def price_chart(analysis: StockAnalysis, show_projection: bool = True, years: fl
             y=view["Volume"],
             marker_color=vol_colors,
             marker_line_width=0,
-            name="Volume",
+            name=t("Volume"),
             showlegend=False,
             opacity=0.6,
         ),
@@ -223,14 +225,18 @@ def price_chart(analysis: StockAnalysis, show_projection: bool = True, years: fl
         col=1,
     )
 
-    fig.add_trace(go.Scatter(x=rsi.index, y=rsi, line=dict(color=BLUE, width=2), name="RSI", showlegend=False), row=3, col=1)
+    fig.add_trace(
+        go.Scatter(x=rsi.index, y=rsi, line=dict(color=BLUE, width=2), name=tr("RSI (14)"), showlegend=False), row=3, col=1
+    )
     for level in (30, 70):
         fig.add_hline(y=level, line=dict(color=AXIS, width=1), row=3, col=1)
     fig.update_yaxes(range=[0, 100], row=3, col=1)
 
     hist_colors = [UP if h >= 0 else DOWN for h in macd["hist"]]
     fig.add_trace(
-        go.Bar(x=macd.index, y=macd["hist"], marker_color=hist_colors, marker_line_width=0, name="Histogram", showlegend=False),
+        go.Bar(
+            x=macd.index, y=macd["hist"], marker_color=hist_colors, marker_line_width=0, name=t("Histogram"), showlegend=False
+        ),
         row=4,
         col=1,
     )
@@ -238,7 +244,7 @@ def price_chart(analysis: StockAnalysis, show_projection: bool = True, years: fl
         go.Scatter(x=macd.index, y=macd["macd"], line=dict(color=BLUE, width=2), name="MACD", showlegend=False), row=4, col=1
     )
     fig.add_trace(
-        go.Scatter(x=macd.index, y=macd["signal"], line=dict(color=ORANGE, width=2), name="Signal", showlegend=False),
+        go.Scatter(x=macd.index, y=macd["signal"], line=dict(color=ORANGE, width=2), name=t("Signal line"), showlegend=False),
         row=4,
         col=1,
     )
@@ -259,8 +265,8 @@ def dividend_history(analysis: StockAnalysis) -> go.Figure | None:
             x=[str(y) for y in annual.index],
             y=annual.values,
             marker=dict(color=BLUE, cornerradius=4),
-            hovertemplate="%{x}: %{y:.3f} per share<extra></extra>",
+            hovertemplate="%{x}: %{y:.3f} " + t("per share") + "<extra></extra>",
         )
     )
-    fig.update_yaxes(title=f"Dividends per share ({analysis.stock.profile.currency})")
-    return _layout(fig, 280, "Annual dividends per share")
+    fig.update_yaxes(title=t("Dividends per share ({currency})", currency=analysis.stock.profile.currency))
+    return _layout(fig, 280, t("Annual dividends per share"))
