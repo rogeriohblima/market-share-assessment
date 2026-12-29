@@ -106,7 +106,71 @@ FINANCE_LEXICON = {
     "sanctions": -1.8,
     "tariff": -1.2,
     "tariffs": -1.2,
+    # Price-move verbs VADER treats as neutral.
+    "dropped": -1.5,
+    "fell": -1.5,
+    "slumped": -2.0,
+    "plunged": -2.5,
+    "tumbled": -2.2,
+    "sank": -1.8,
+    "sinks": -1.8,
+    "slid": -1.4,
+    "slides": -1.4,
+    "jumped": 1.6,
+    "soared": 2.2,
+    "surged": 2.2,
+    "rallied": 1.8,
+    "climbed": 1.4,
+    "climbs": 1.4,
+    "rose": 1.2,
+    "gained": 1.4,
+    "upside": 1.8,
+    "downside": -1.8,
+    "overweight": 1.5,
+    "underweight": -1.5,
+    "avoid": -1.5,
 }
+
+# Finance phrases whose meaning differs from their words ("price target cut ... 72% upside",
+# "cuts costs", "rate cut"). Each match adds a fixed score and is removed from the text
+# before VADER runs, so the individual words are not counted twice.
+_PCT = r"(\d+(?:\.\d+)?)\s*%"
+PHRASE_RULES: tuple[tuple[re.Pattern[str], float | None], ...] = tuple(
+    (re.compile(pattern, re.IGNORECASE), score)
+    for pattern, score in (
+        # None = proportional to the percentage (see _phrase_score).
+        (rf"{_PCT}\s+(?:potential\s+)?upside", None),
+        (rf"{_PCT}\s+(?:potential\s+)?downside", None),
+        (
+            r"(?:cuts?|lower(?:s|ed)?|slash(?:es|ed)?|reduc(?:es|ed)|trims?|trimmed)\s+(?:its\s+|their\s+)?"
+            r"(?:full[- ]year\s+|annual\s+|fy\s*\d*\s+)?(?:outlook|guidance|forecasts?|targets?)",
+            -0.6,
+        ),
+        (r"(?:outlook|guidance|forecast)\s+(?:cut|lowered|slashed|reduced)", -0.6),
+        (
+            r"(?:raises?|raised|lifts?|lifted|boosts?|boosted|hikes?|hiked)\s+(?:its\s+|their\s+)?"
+            r"(?:full[- ]year\s+|annual\s+|fy\s*\d*\s+)?(?:outlook|guidance|forecasts?)",
+            0.6,
+        ),
+        (r"price\s+target\s+(?:is\s+)?(?:cut|lowered|reduced|trimmed|slashed)", -0.3),
+        (r"(?:cuts?|lower(?:s|ed)?|trims?|trimmed|reduc(?:es|ed))\s+(?:the\s+|its\s+)?price\s+target", -0.3),
+        (r"price\s+target\s+(?:is\s+)?(?:raised|increased|lifted|hiked|boosted)", 0.35),
+        (r"(?:raises?|raised|lifts?|lifted|boosts?|boosted|hikes?|hiked)\s+(?:the\s+|its\s+)?price\s+target", 0.35),
+        (r"(?:cuts?|slash(?:es|ed)?|suspends?|suspended|eliminates?)\s+(?:its\s+|the\s+)?(?:quarterly\s+)?dividend", -0.6),
+        (r"dividend\s+(?:cut|suspension|suspended|slashed)", -0.6),
+        (
+            r"(?:raises?|raised|hikes?|hiked|boosts?|boosted|increases?|increased)\s+(?:its\s+|the\s+)?(?:quarterly\s+)?dividend",
+            0.5,
+        ),
+        (r"(?:cuts?|cutting|slash(?:es|ed|ing)?|reduc(?:es|ed|ing))\s+(?:its\s+)?costs?", 0.3),
+        (r"cost[- ]cut(?:s|ting)?", 0.3),
+        (r"(?:interest[- ])?rate[- ]cuts?", 0.1),
+        (r"tax[- ]cuts?", 0.2),
+        (r"(?:job|workforce|staff)\s+cuts?|layoffs?|lays\s+off", -0.25),
+        (r"(?:stock|shares?)\s+(?:is\s+|are\s+)?(?:down|lower)\b", -0.4),
+        (r"(?:stock|shares?)\s+(?:is\s+|are\s+)?(?:up|higher)\b", 0.4),
+    )
+)
 
 # category -> (keywords, impact multiplier)
 CATEGORIES: dict[str, tuple[tuple[str, ...], float]] = {
@@ -173,8 +237,28 @@ def classify(text: str) -> str:
     return best
 
 
+def _phrase_score(match: re.Match[str], score: float | None) -> float:
+    if score is not None:
+        return score
+    pct = float(match.group(1))
+    sign = -1.0 if "downside" in match.group(0).lower() else 1.0
+    return sign * min(0.6, 0.15 + pct / 100)
+
+
+def phrase_adjustment(text: str) -> tuple[float, str]:
+    """Return (sum of phrase-rule scores, text with matched phrases removed)."""
+    total = 0.0
+    for pattern, score in PHRASE_RULES:
+        for match in pattern.finditer(text):
+            total += _phrase_score(match, score)
+        text = pattern.sub(" ", text)
+    return total, text
+
+
 def sentiment(text: str) -> float:
-    return float(analyzer().polarity_scores(text)["compound"])
+    adjustment, rest = phrase_adjustment(text)
+    base = float(analyzer().polarity_scores(rest)["compound"]) if rest.strip() else 0.0
+    return clamp(base + adjustment, -1.0, 1.0)
 
 
 def _age_days(published: datetime | None, now: datetime) -> float:

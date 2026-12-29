@@ -162,9 +162,26 @@ function trend(c){const w=c.slice(-756);if(w.length<60)return null;const n=w.len
 function monteCarlo(c,key){const r=logret(c.slice(-757));if(r.length<60)return null;const mu=r.reduce((a,b)=>a+b,0)/r.length*.5,sg=sd(r),last=c[c.length-1],sims=800,H=252,g=rng(hash(key));const paths=Array.from({length:H},()=>new Float64Array(sims));for(let s=0;s<sims;s++){let lp=0;for(let t=0;t<H;t++){lp+=mu+sg*gauss(g);paths[t][s]=last*Math.exp(lp)}}const q=(arr,p)=>{const a=Array.from(arr).sort((x,y)=>x-y);return a[Math.floor(p*(a.length-1))]};const band=paths.filter((_,t)=>t%5===4||t===H-1).map(a=>[q(a,.1),q(a,.5),q(a,.9)]);const fin=paths[H-1];return{last,p10:q(fin,.1),p50:q(fin,.5),p90:q(fin,.9),gain:Array.from(fin).filter(v=>v>last).length/sims,band}}
 
 // ---------- lexicon fallback for news
-const LEX={beat:2,beats:2,raises:1.5,raised:1.5,record:1.5,upgrade:2.5,upgraded:2.5,wins:1.8,buyback:1.5,growth:1,surge:2.5,soars:2.5,rally:2,gains:1.2,profit:1.2,approval:1.8,higher:.8,strong:1.5,miss:-2,misses:-2,downgrade:-2.5,downgraded:-2.5,cuts:-1.5,cut:-1.5,plunge:-2.8,tumbles:-2.5,falls:-1.2,loss:-1.8,lawsuit:-2,investigation:-1.8,probe:-1.8,fraud:-3.2,bankruptcy:-3.5,recall:-2,weak:-1.5,slowing:-1.2,layoffs:-1.5,fine:-1.5,warning:-1.5,default:-2.8};
+const LEX={beat:2,beats:2,raises:1.5,raised:1.5,record:1.5,upgrade:2.5,upgraded:2.5,wins:1.8,buyback:1.5,growth:1,surge:2.5,soars:2.5,rally:2,gains:1.2,profit:1.2,approval:1.8,higher:.8,strong:1.5,miss:-2,misses:-2,downgrade:-2.5,downgraded:-2.5,cuts:-1.5,cut:-1.5,plunge:-2.8,tumbles:-2.5,falls:-1.2,loss:-1.8,lawsuit:-2,investigation:-1.8,probe:-1.8,fraud:-3.2,bankruptcy:-3.5,recall:-2,weak:-1.5,slowing:-1.2,layoffs:-1.5,fine:-1.5,warning:-1.5,default:-2.8,dropped:-1.5,drops:-1.3,fell:-1.5,slumped:-2,slumps:-2.2,plunged:-2.5,plunges:-2.8,tumbled:-2.2,sank:-1.8,sinks:-1.8,slid:-1.4,slides:-1.4,jumped:1.6,jumps:1.5,soared:2.2,surged:2.2,surges:2.5,rallied:1.8,rallies:2,climbed:1.4,climbs:1.4,rose:1.2,gained:1.4,upside:1.8,downside:-1.8,overweight:1.5,underweight:-1.5,avoid:-1.5};
+// finance phrases whose meaning differs from their words; matched text is removed before word scoring (mirrors stockeval/analysis/news.py)
+const PHR=[[/(\d+(?:\.\d+)?)\s*%\s+(?:potential\s+)?(upside|downside)/gi,null],
+ [/(?:cuts?|lower(?:s|ed)?|slash(?:es|ed)?|reduc(?:es|ed)|trims?|trimmed)\s+(?:its\s+|their\s+)?(?:full[- ]year\s+|annual\s+|fy\s*\d*\s+)?(?:outlook|guidance|forecasts?|targets?)/gi,-.6],
+ [/(?:outlook|guidance|forecast)\s+(?:cut|lowered|slashed|reduced)/gi,-.6],
+ [/(?:raises?|raised|lifts?|lifted|boosts?|boosted|hikes?|hiked)\s+(?:its\s+|their\s+)?(?:full[- ]year\s+|annual\s+|fy\s*\d*\s+)?(?:outlook|guidance|forecasts?)/gi,.6],
+ [/price\s+target\s+(?:is\s+)?(?:cut|lowered|reduced|trimmed|slashed)/gi,-.3],
+ [/(?:cuts?|lower(?:s|ed)?|trims?|trimmed|reduc(?:es|ed))\s+(?:the\s+|its\s+)?price\s+target/gi,-.3],
+ [/price\s+target\s+(?:is\s+)?(?:raised|increased|lifted|hiked|boosted)/gi,.35],
+ [/(?:raises?|raised|lifts?|lifted|boosts?|boosted|hikes?|hiked)\s+(?:the\s+|its\s+)?price\s+target/gi,.35],
+ [/(?:cuts?|slash(?:es|ed)?|suspends?|suspended|eliminates?)\s+(?:its\s+|the\s+)?(?:quarterly\s+)?dividend/gi,-.6],
+ [/dividend\s+(?:cut|suspension|suspended|slashed)/gi,-.6],
+ [/(?:raises?|raised|hikes?|hiked|boosts?|boosted|increases?|increased)\s+(?:its\s+|the\s+)?(?:quarterly\s+)?dividend/gi,.5],
+ [/(?:cuts?|cutting|slash(?:es|ed|ing)?|reduc(?:es|ed|ing))\s+(?:its\s+)?costs?/gi,.3],
+ [/cost[- ]cut(?:s|ting)?/gi,.3],[/(?:interest[- ])?rate[- ]cuts?/gi,.1],[/tax[- ]cuts?/gi,.2],
+ [/(?:job|workforce|staff)\s+cuts?|layoffs?|lays\s+off/gi,-.25],
+ [/(?:stock|shares?)\s+(?:is\s+|are\s+)?(?:down|lower)\b/gi,-.4],[/(?:stock|shares?)\s+(?:is\s+|are\s+)?(?:up|higher)\b/gi,.4]];
+function phraseAdj(t){let adj=0;for(const[re,sc]of PHR){t=t.replace(re,(m,p,d)=>{adj+=sc!=null?sc:(d.toLowerCase()==='downside'?-1:1)*Math.min(.6,.15+parseFloat(p)/100);return' '});}return[adj,t]}
 const CATKW=[['Guidance',/guidance|outlook|forecast/],['Earnings',/earnings|quarter|results|revenue|profit/],['M&A',/acqui|merger|takeover|deal|buyout/],['Legal & regulatory',/lawsuit|probe|investigat|regulat|antitrust|court|fine/],['Analyst rating',/upgrad|downgrad|price target|analyst|rating/],['Capital return',/dividend|buyback|repurchase/],['Management',/ceo|cfo|board|appoint|resign/],['Product & operations',/launch|product|contract|plant|production|recall|approval/],['Macro & market',/rates|inflation|central bank|tariff|economy/]];
-function lexScore(t){const w=t.toLowerCase().match(/[a-z']+/g)||[];let s=0;for(const x of w)s+=LEX[x]||0;const v=s/Math.sqrt(s*s+15);const cat=(CATKW.find(([,re])=>re.test(t.toLowerCase()))||['General'])[0];return{s:v,cat,impact:Math.abs(v)*NEWS_CATS[cat]>=.9?'High':Math.abs(v)*NEWS_CATS[cat]>=.4?'Medium':'Low',src:'lexicon'}}
+function lexScore(t){const[adj,rest]=phraseAdj(t);const w=rest.toLowerCase().match(/[a-z']+/g)||[];let s=0;for(const x of w)s+=LEX[x]||0;const v=Math.max(-1,Math.min(1,s/Math.sqrt(s*s+15)+adj));const cat=(CATKW.find(([,re])=>re.test(t.toLowerCase()))||['General'])[0];return{s:v,cat,impact:Math.abs(v)*NEWS_CATS[cat]>=.9?'High':Math.abs(v)*NEWS_CATS[cat]>=.4?'Medium':'Low',src:'lexicon'}}
 
 // ---------- analysis modules
 const comp=(key,signals,summary,details={})=>{const a=signals.filter(s=>s.s!=null&&s.w>0),tw=a.reduce((x,s)=>x+s.w,0);const all=signals.reduce((x,s)=>x+s.w,0);return{key,name:LABELS[key],signals,summary,details,score:tw?a.reduce((x,s)=>x+s.s*s.w,0)/tw:null,coverage:all?tw/all:0}};
