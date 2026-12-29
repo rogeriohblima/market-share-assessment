@@ -25,7 +25,7 @@ Every score is transparent: you can see which signal produced it, which value it
 | **News** | Headlines from Yahoo Finance and Google News scored with VADER plus finance phrase rules, classified by event type and weighted by recency. Brazilian stocks also get Portuguese headlines from Google News Brasil, scored with a Portuguese finance lexicon. |
 | **Selection** | Choose **countries** (US, Brazil, UK, Germany, France, Japan, Canada), then the **largest companies**, every company in chosen **sectors**, the **largest companies of each sector**, or pick by hand. Size is ranked by current market cap (USD). Any Yahoo Finance symbol can be added. |
 | **Brazil (B3)** | About 100 B3 companies across all 11 sectors (one share class per company), Selic and IPCA from Banco Central do Brasil, BRL and Ibovespa context, Bazin's fair price, and B3 tickers typed without `.SA` (`PETR4`, `TAEE11`). |
-| **Languages** | English and Brazilian Portuguese (sidebar switch, `?lang=pt` link, or the browser language). Every label, signal, comment and summary is translated, and numbers use the Brazilian format in Portuguese. |
+| **Languages** | English and Brazilian Portuguese in both the Streamlit app and the web version (language switch, `?lang=pt` link, or the browser language). Every label, signal, comment and summary is translated, and numbers use the Brazilian format in Portuguese. |
 | **Demo mode** | Deterministic synthetic data so the app runs offline (and in CI). |
 
 | Stock detail | Chart analysis |
